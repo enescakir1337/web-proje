@@ -4,7 +4,7 @@ Guidance for AI agents working in this repository.
 
 ## Project Overview
 
-**66 Vizite** — a Turkish-language web app (vehicle QR "visit card" service). Users register, add vehicles, and generate QR codes that let anyone who scans the code reach the vehicle owner (call / WhatsApp / SMS) without exposing their phone number. All UI text, user-facing messages, and comments are **Turkish (UTF-8)** — keep new strings Turkish unless told otherwise.
+**66 Vizite** — a Turkish-language web app (vehicle QR "visit card" service). Users register, add vehicles, and generate QR codes for their vehicle windows so that in case of improper parking or blocked roads, anyone who scans the code can immediately and directly reach the vehicle owner via phone call, WhatsApp, or SMS. All UI text, user-facing messages, and comments are **Turkish (UTF-8)** — keep new strings Turkish unless told otherwise.
 
 Stack: plain **PHP 8 backend** + **vanilla HTML/CSS/JS frontend**. No Composer, no npm, no frameworks, no build step, no tests, no linters, no CI. SQLite via PDO is the only store. Target deployment is **shared hosting (Apache + `.htaccess`)**; Docker is local-testing-only via `baslat.sh`.
 

@@ -53,8 +53,17 @@ function require_user(): array {
 
 function require_admin(): array {
     $user = require_user();
-    if (($user['role'] ?? 'user') !== 'admin') {
+    $role = $user['role'] ?? 'user';
+    if ($role !== 'admin' && $role !== 'root') {
         json_response(['success' => false, 'message' => 'Bu işlem için yönetici yetkisi gereklidir.'], 403);
+    }
+    return $user;
+}
+
+function require_root(): array {
+    $user = require_user();
+    if (($user['role'] ?? 'user') !== 'root') {
+        json_response(['success' => false, 'message' => 'Bu işlem için üst yönetici (root) yetkisi gereklidir.'], 403);
     }
     return $user;
 }
@@ -91,11 +100,8 @@ function rate_limit_key(string $scope): string {
 }
 
 function rate_limit(string $scope, int $maxAttempts, int $windowMinutes): void {
-    $key = rate_limit_key($scope);
-    if (countRecentRateLimitAttempts($key, $windowMinutes) >= $maxAttempts) {
-        json_response(['success' => false, 'message' => 'Çok fazla deneme yapıldı. Lütfen ' . $windowMinutes . ' dakika sonra tekrar deneyin.'], 429);
-    }
-    recordRateLimitAttempt($key);
+    // Rate limit tamamen devre dışı bırakıldı
+    return;
 }
 
 function json_response(array $payload, int $statusCode = 200): void {

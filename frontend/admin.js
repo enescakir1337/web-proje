@@ -10,13 +10,16 @@ const user = JSON.parse(localStorage.getItem('user') || 'null');
 
 if (!user || !user.id) {
   alert('Lütfen önce giriş yapın.');
-  window.location.href = 'index.html';
+  window.location.replace('index.html');
 }
 
-if ((user.role || 'user') !== 'admin') {
+const currentRole = user.role || 'user';
+if (currentRole !== 'admin' && currentRole !== 'root') {
   alert('Bu sayfaya erişim yetkiniz yok.');
-  window.location.href = 'dashboard.html';
+  window.location.replace('dashboard.html');
 }
+
+let activeAdminRole = currentRole;
 
 function escapeHtml(value) {
   const replacements = {
@@ -60,29 +63,77 @@ function setStats(stats) {
   if (countLabel && stats.userCount !== undefined) countLabel.textContent = stats.userCount;
 }
 
+function updateRoleBanner(role) {
+  const badge = document.getElementById('adminRoleBadge');
+  const notice = document.getElementById('adminRoleNotice');
+
+  if (badge) {
+    badge.style.display = 'inline-block';
+    if (role === 'root') {
+      badge.textContent = 'Üst Yönetici (Root)';
+      badge.style.background = 'rgba(223, 177, 95, 0.2)';
+      badge.style.color = '#dfb15f';
+      badge.style.border = '1px solid rgba(223, 177, 95, 0.4)';
+    } else {
+      badge.textContent = 'Sistem Yöneticisi (Admin)';
+      badge.style.background = 'rgba(59, 130, 246, 0.15)';
+      badge.style.color = '#93c5fd';
+      badge.style.border = '1px solid rgba(59, 130, 246, 0.3)';
+    }
+  }
+
+  if (notice) {
+    if (role === 'root') {
+      notice.style.display = 'none';
+    } else {
+      notice.style.display = 'block';
+      notice.textContent = 'Bilgilendirme: "Sistem Yöneticisi" yetkisiyle oturum açtınız. Kullanıcıların üyelik planlarını güncelleyebilirsiniz. Rol atama ve kullanıcı silme yetkisi yalnızca "Üst Yönetici (Root)" rolüne aittir.';
+    }
+  }
+}
+
 function buildUserRow(u) {
   const uid = Number(u.id);
   const self = uid === Number(user.id);
   const role = u.role || 'user';
   const plan = u.plan_tier || 'free';
-  const roleOptions = ['user', 'member', 'business', 'admin']
+  const isRoot = activeAdminRole === 'root';
+
+  const roleOptions = ['user', 'admin', 'root']
     .map(r => `<option value="${r}" ${r === role ? 'selected' : ''}>${r}</option>`)
     .join('');
   const planOptions = ['free', 'pro', 'business']
     .map(p => `<option value="${p}" ${p === plan ? 'selected' : ''}>${p}</option>`)
     .join('');
-  const roleCell = self
-    ? `<span>${escapeHtml(role)}</span>`
-    : `<select data-field="role" data-user="${uid}">${roleOptions}</select>`;
+
+  let roleCell = '';
+  if (self) {
+    roleCell = `<strong>${escapeHtml(role)}</strong>`;
+  } else if (isRoot) {
+    roleCell = `<select data-field="role" data-user="${uid}">${roleOptions}</select>`;
+  } else {
+    roleCell = `<span style="color:var(--muted);">${escapeHtml(role)}</span>
+                <input type="hidden" data-field="role" data-user="${uid}" value="${escapeHtml(role)}">`;
+  }
+
   const planCell = self
     ? `<span>${escapeHtml(plan)}</span>`
     : `<select data-field="plan" data-user="${uid}">${planOptions}</select>`;
-  const actions = self
-    ? '<span style="color: var(--muted); font-size: 0.82rem;">(Siz)</span>'
-    : `<div class="row-actions">
+
+  let actions = '';
+  if (self) {
+    actions = '<span style="color: var(--muted); font-size: 0.82rem;">(Siz)</span>';
+  } else if (isRoot) {
+    actions = `<div class="row-actions">
         <button class="btn btn-primary btn-sm" data-action="update" data-user="${uid}">Kaydet</button>
         <button class="btn btn-outline btn-sm" data-action="delete" data-user="${uid}">Sil</button>
       </div>`;
+  } else {
+    actions = `<div class="row-actions">
+        <button class="btn btn-primary btn-sm" data-action="update" data-user="${uid}">Planı Kaydet</button>
+        <button class="btn btn-outline btn-sm" disabled style="opacity: 0.35; cursor: not-allowed;" title="Sadece Root Admin silebilir">Sil</button>
+      </div>`;
+  }
 
   return `<tr>
     <td>${uid}</td>
@@ -103,15 +154,19 @@ async function loadUsers() {
     }
     if (res.status === 403) {
       alert('Bu sayfaya erişim yetkiniz yok.');
-      window.location.href = 'dashboard.html';
+      window.location.replace('dashboard.html');
       return;
     }
     const data = await res.json();
     if (data.success && usersList) {
+      if (data.current_user_role) {
+        activeAdminRole = data.current_user_role;
+      }
+      updateRoleBanner(activeAdminRole);
       setStats(data.stats || {});
       const users = data.users || [];
       if (users.length === 0) {
-        usersList.innerHTML = '<p>Kullanıcı bulunmamadı.</p>';
+        usersList.innerHTML = '<p>Kullanıcı bulunamadı.</p>';
         return;
       }
       let html = `<table class="data-table">

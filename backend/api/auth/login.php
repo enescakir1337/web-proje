@@ -20,8 +20,6 @@ try {
         json_response(['success' => false, 'message' => 'Geçerli bir e-posta adresi giriniz.'], 400);
     }
 
-    rate_limit('login', 10, 15);
-
     $user = authenticateUser($email, $password);
 
     login_session((int)$user['id']);

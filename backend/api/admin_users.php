@@ -8,10 +8,12 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 try {
     $admin = require_admin();
     $adminId = (int)$admin['id'];
+    $adminRole = (string)($admin['role'] ?? 'admin');
 
     if ($method === 'GET') {
         json_response([
             'success' => true,
+            'current_user_role' => $adminRole,
             'stats' => getAdminStats(),
             'users' => getAllUsers()
         ]);
@@ -26,11 +28,12 @@ try {
             $role = trim((string)($data['role'] ?? ''));
             $plan = trim((string)($data['plan_tier'] ?? $data['plan'] ?? ''));
 
-            if ($targetId <= 0 || getUserById($targetId) === null) {
+            $targetUser = getUserById($targetId);
+            if ($targetId <= 0 || $targetUser === null) {
                 json_response(['success' => false, 'message' => 'Kullanıcı bulunamadı.'], 404);
             }
 
-            if (!in_array($role, ['admin', 'member', 'business', 'user'], true)) {
+            if (!in_array($role, ['root', 'admin', 'member', 'business', 'user'], true)) {
                 json_response(['success' => false, 'message' => 'Geçersiz rol seçimi.'], 400);
             }
 
@@ -38,8 +41,14 @@ try {
                 json_response(['success' => false, 'message' => 'Geçersiz plan seçimi.'], 400);
             }
 
-            if ($targetId === $adminId && $role !== 'admin') {
-                json_response(['success' => false, 'message' => 'Kendi yönetici yetkinizi kaldıramazsınız.'], 400);
+            // Yetki Sınırı: Rol atama/değiştirme yalnızca Root Admin tarafından yapılabilir
+            $currentRole = (string)($targetUser['role'] ?? 'user');
+            if ($role !== $currentRole && $adminRole !== 'root') {
+                json_response(['success' => false, 'message' => 'Kullanıcı rolünü değiştirme yetkisi yalnızca Üst Yöneticiye (Root) aittir.'], 403);
+            }
+
+            if ($targetId === $adminId && $role !== $adminRole) {
+                json_response(['success' => false, 'message' => 'Kendi yöneticilik yetkinizi kaldıramazsınız.'], 400);
             }
 
             updateAdminUserFields($targetId, $role, $plan);
@@ -47,6 +56,11 @@ try {
         }
 
         if ($action === 'delete') {
+            // Yetki Sınırı: Kullanıcı ve veri silme yalnızca Root Admin tarafından yapılabilir
+            if ($adminRole !== 'root') {
+                json_response(['success' => false, 'message' => 'Kullanıcı silme yetkisi yalnızca Üst Yöneticiye (Root) aittir.'], 403);
+            }
+
             if ($targetId <= 0) {
                 json_response(['success' => false, 'message' => 'Geçersiz istek.'], 400);
             }

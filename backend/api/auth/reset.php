@@ -24,8 +24,6 @@ try {
         json_response(['success' => false, 'message' => 'Şifre en fazla 72 karakter olabilir.'], 400);
     }
 
-    rate_limit('reset', 10, 30);
-
     resetPasswordWithToken($token, $newPassword);
 
     json_response(['success' => true, 'message' => 'Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz.']);

@@ -81,7 +81,7 @@ loginForm.onsubmit = async (event) => {
     closeModal();
     loginForm.reset();
     const role = result.user?.role || 'user';
-    if (role === 'admin') {
+    if (role === 'admin' || role === 'root') {
       window.location.href = 'admin.html';
     } else {
       window.location.href = 'dashboard.html';
@@ -108,7 +108,7 @@ registerForm.onsubmit = async (event) => {
     closeModal();
     registerForm.reset();
     const role = result.user?.role || 'user';
-    if (role === 'admin') {
+    if (role === 'admin' || role === 'root') {
       window.location.href = 'admin.html';
     } else {
       window.location.href = 'dashboard.html';

@@ -58,7 +58,12 @@ let user = JSON.parse(localStorage.getItem('user') || 'null');
 
 if (!user || !user.id) {
   alert('Lütfen önce giriş yapın.');
-  window.location.href = 'index.html';
+  window.location.replace('index.html');
+}
+
+if (user && (user.role === 'admin' || user.role === 'root')) {
+  const adminNav = document.getElementById('adminNavLink');
+  if (adminNav) adminNav.style.display = 'inline-block';
 }
 
 function getUserPlan() {
@@ -66,8 +71,23 @@ function getUserPlan() {
   return u.planTier || u.plan_tier || 'free';
 }
 
-function updatePlanBadge(plan) {
+function updatePlanBadge(plan, role) {
   if (!profilePlan) return;
+  const currentRole = String(role || user?.role || JSON.parse(localStorage.getItem('user') || '{}').role || '').toLowerCase();
+
+  profilePlan.classList.remove('is-pro', 'is-root', 'is-admin');
+
+  if (currentRole === 'root') {
+    profilePlan.textContent = 'Root';
+    profilePlan.classList.add('is-root');
+    return;
+  }
+  if (currentRole === 'admin') {
+    profilePlan.textContent = 'Admin';
+    profilePlan.classList.add('is-admin');
+    return;
+  }
+
   const value = plan || 'free';
   profilePlan.textContent = value;
   profilePlan.classList.toggle('is-pro', String(value).toLowerCase() === 'pro');
@@ -86,7 +106,7 @@ function setUserPlan(newPlan) {
   u.plan_tier = newPlan;
   localStorage.setItem('user', JSON.stringify(u));
   user = u;
-  updatePlanBadge(newPlan);
+  updatePlanBadge(newPlan, u.role);
 }
 
 function storageUserFromServer(srvUser) {
@@ -185,9 +205,13 @@ async function fetchDashboard() {
         storageUserFromServer(data.user);
         if (profileName) profileName.textContent = data.user.full_name || '-';
         if (profileEmail) profileEmail.textContent = data.user.email || '-';
-        updatePlanBadge(data.user.plan_tier || 'free');
+        updatePlanBadge(data.user.plan_tier || 'free', data.user.role);
         updateProfileAvatar(data.user.full_name || data.user.email);
         if (userInfo) userInfo.textContent = data.user.full_name || data.user.email || '';
+        if (data.user.role === 'admin' || data.user.role === 'root') {
+          const adminNav = document.getElementById('adminNavLink');
+          if (adminNav) adminNav.style.display = 'inline-block';
+        }
         const nameInput = document.getElementById('profileFullNameInput');
         const phoneInput = document.getElementById('profilePhoneInput');
         const occInput = document.getElementById('profileOccupationInput');
@@ -657,7 +681,6 @@ qrForm.onsubmit = async (e) => {
         newQrResult.innerHTML = `
           <div class="card" style="border: 2px solid #10b981; background: rgba(16, 185, 129, 0.05); padding: 24px;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
-              <span style="font-size:24px;">🎉</span>
               <div>
                 <h3 style="margin:0; color:#10b981;">Tebrikler! QR Vizite Kartınız Oluşturuldu</h3>
                 <p style="margin:0; font-size:14px; color:var(--muted);">Kartınızı test edebilir, indirebilir veya hemen yazdırabilirsiniz.</p>
@@ -769,6 +792,10 @@ if (buyQrBtn) {
 const vehicleColorSelect = document.getElementById('vehicleColorSelect');
 if (vehicleColorSelect) {
   vehicleColorSelect.innerHTML = aracRenkSecenekleri('', 'Renk seçilmedi');
+}
+
+if (user) {
+  updatePlanBadge(getUserPlan(), user.role);
 }
 
 // Başlangıçta verileri çek

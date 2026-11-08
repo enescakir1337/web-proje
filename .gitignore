@@ -18,3 +18,7 @@ $RECYCLE.BIN/
 
 # Agent/arac ciktilari
 .playwright-mcp/
+
+# Microsoft Office temp files
+~$*
+*.tmp

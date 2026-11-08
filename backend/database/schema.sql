@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
     salt VARCHAR(64) NOT NULL,
     phone_number VARCHAR(20) DEFAULT NULL,
     occupation VARCHAR(100) DEFAULT NULL,
-    role VARCHAR(20) DEFAULT 'user' CHECK(role IN ('admin', 'member', 'business', 'user')),
+    role VARCHAR(20) DEFAULT 'user' CHECK(role IN ('root', 'admin', 'member', 'business', 'user')),
     plan_tier VARCHAR(20) DEFAULT 'free' CHECK(plan_tier IN ('free', 'pro', 'business')),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

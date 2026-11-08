@@ -29,8 +29,6 @@ try {
         json_response(['success' => false, 'message' => 'Şifre en fazla 72 karakter olabilir.'], 400);
     }
 
-    rate_limit('register', 10, 60);
-
     $user = registerUser($fullName, $email, $password, $planTier, $phoneNumber, $occupation);
 
     login_session((int)$user['id']);

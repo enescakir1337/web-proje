@@ -15,8 +15,6 @@ try {
         json_response(['success' => false, 'message' => 'Geçerli bir e-posta adresi giriniz.'], 400);
     }
 
-    rate_limit('forgot', 5, 30);
-
     $db = getDbConnection();
     $stmt = $db->prepare('SELECT id FROM users WHERE email = :email');
     $stmt->execute([':email' => $email]);
