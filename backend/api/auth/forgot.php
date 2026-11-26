@@ -15,13 +15,10 @@ try {
         json_response(['success' => false, 'message' => 'Geçerli bir e-posta adresi giriniz.'], 400);
     }
 
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT id FROM users WHERE email = :email');
-    $stmt->execute([':email' => $email]);
-    $row = $stmt->fetch();
+    $userId = findUserIdByEmail($email);
 
-    if ($row) {
-        $token = createPasswordResetToken((int)$row['id']);
+    if ($userId !== null) {
+        $token = createPasswordResetToken($userId);
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $resetLink = $scheme . '://' . $host . '/sifre_sifirla.html?token=' . urlencode($token);

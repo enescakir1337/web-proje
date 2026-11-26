@@ -4,7 +4,7 @@ Araç sahiplerinin araçlarının ön veya arka camına yapıştırdıkları QR 
 
 - **Ders:** Web Projesi Yönetimi (2026–2027 Güz Dönemi)
 - **Başlangıç Adresi:** `http://localhost:8000` (veya `frontend/index.html`)
-- **Teknoloji Yığını:** Saf **PHP 8** (Backend) + **Vanilla HTML5 / CSS3 / JavaScript** (Frontend) + **SQLite** (PDO Veritabanı). Dış kütüphane bağımlılığı (npm/composer) ve build adımı yoktur.
+- **Teknoloji Yığını:** Saf **PHP 8** (Backend) + **Vanilla HTML5 / CSS3 / JavaScript** (Frontend) + **MySQL 8** (PDO; tüm veri işlemleri saklı yordam çağrılarıyla yapılır, `updated_at` alanları tetikleyicilerle yönetilir). Dış kütüphane bağımlılığı (npm/composer) ve build adımı yoktur.
 
 ---
 
@@ -17,7 +17,7 @@ Hocanın incelemesi için sistemde 4 farklı erişim düzeyine ait hazır test h
 | **Root Admin (Üst Yönetici)** | `root@66vizite.com` | `123456` | Admin paneline (`admin.html`) tam erişim. İstatistikler, kullanıcı listesi, kullanıcı planı değiştirme, **kullanıcı rolü atama (admin/user)** ve **kullanıcı silme**. |
 | **Admin (Sistem Yöneticisi)** | `admin@66vizite.com` | `123456` | Admin paneline (`admin.html`) kısıtlı erişim. İstatistikleri görme, kullanıcı listeleme ve **üyelik planı güncelleme**. Güvenlik gereği *kullanıcı silemez* ve *rol değiştiremez*. |
 | **Kullanıcı / Üye (user)** | `demo@66vizite.com` | `123456` | Kullanıcı paneli (`dashboard.html`). Profil düzenleme, şifre değiştirme, araç ekleme/düzenleme/silme, QR kod üretme, indirme ve yazdırma. Admin sayfasına erişemez (otomatik yönlendirilir). |
-| **Misafir (Ziyaretçi)** | *(Hesap gerekmez)* | *(Gerekmez)* | Oturumsuz gezinme: Tanıtım sayfası (`index.html`), nasıl çalışır, fiyatlandırma ve örnek taranan QR kartı: [`qr.html?token=demo-qr-token-34demo001`](http://localhost:8000/qr.html?token=demo-qr-token-34demo001). Panellere doğrudan erişemez. |
+| **Misafir (Ziyaretçi)** | *(Hesap gerekmez)* | *(Gerekmez)* | Oturumsuz gezinme: Tanıtım sayfası (`index.html`), nasıl çalışır, fiyatlandırma ve örnek taranan QR kartı: [`qr.html?token=3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2`](http://localhost:8000/qr.html?token=3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2). Panellere doğrudan erişemez. |
 
 ---
 
@@ -42,12 +42,16 @@ Tüm ekran görüntüleri numaralandırılmış olarak `docs/` klasöründe yer 
 
 ## Kurulum ve Çalıştırma Adımları
 
-### 1. Windows (Önerilen / Yerel PHP ile)
-1. Proje kök dizinindeki `baslat.bat` dosyasına çift tıklayarak çalıştırın. (Laragon, XAMPP veya sistem PATH'indeki PHP 8.x'i otomatik bulur).
-2. Tarayıcınız otomatik olarak `http://localhost:8000` adresinde açılacaktır.
+### 1. Windows (Önerilen / Yerel PHP + MySQL ile)
+1. MySQL sunucusunun çalıştığından emin olun (Laragon, XAMPP veya ayrı MySQL servisi).
+2. Proje kök dizinindeki `baslat.bat` dosyasına çift tıklayarak çalıştırın. PHP'yi otomatik bulur ve `backend/database/kurulum.php` ile veritabanını hazırlar.
+3. Tarayıcınız otomatik olarak `http://localhost:8000` adresinde açılacaktır.
+
+**Varsayılan MySQL ayarları:** `vizite66` / `vizite` / `Vizite2026!` (root şifresiz). Farklı bir sunucu için `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_ROOT_PASS` ortam değişkenlerini kullanın.
 
 ### 2. Yerel PHP CLI ile (Terminalden)
 ```bash
+php backend/database/kurulum.php
 php -S 0.0.0.0:8000 -t frontend backend/router.php
 ```
 Tarayıcınızdan `http://localhost:8000` adresine gidin.
@@ -67,8 +71,11 @@ Tarayıcınızdan `http://localhost:8000` adresine gidin.
 ---
 
 ## Veritabanı ve Şema
-- **Aktif Veritabanı:** `backend/database/66Vizite.db` (SQLite PDO).
-- **Kurulum ve Örnek Veri SQL Dosyası:** `backend/database/veritabani_kurulum.sql`. Bu dosya tüm tablo tanımlarını (`users`, `vehicles`, `purchases`, `qr_codes`, `login_attempts`, `password_resets`) ve yukarıda belirtilen test hesaplarına ait hazır `INSERT` verilerini içerir.
+- **Aktif Veritabanı:** MySQL `vizite66` (PDO). Bağlantı ayarları `backend/database/config.php` üzerinden ortam değişkenleriyle yapılır.
+- **Şema, Saklı Yordamlar ve Tetikleyiciler:** `backend/database/schema.sql` (32 saklı yordam + 3 `updated_at` tetikleyicisi). Kurulum/güncelleme: `php backend/database/kurulum.php` (tekrar tekrar çalıştırılabilir).
+- **Uygulama kodu:** `backend/database/db.php` içindeki tüm işlemler `CALL ...` ile saklı yordamlara devredilir; uygulama PHP dosyalarında doğrudan veri sorgusu bulunmaz.
+- **Örnek Veri:** `backend/database/veritabani_kurulum.sql` — eski SQLite veritabanından aktarılan kullanıcı, araç, satın alma ve QR kayıtlarını içerir.
+- **Eski Yedek:** `backend/database/66Vizite.db` yalnızca referans için bırakılmıştır; uygulama artık bu dosyayı kullanmaz.
 
 ---
 

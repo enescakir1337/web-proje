@@ -2,28 +2,48 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/config.php';
+
 function getDbConnection(): PDO {
     static $pdo = null;
 
     if ($pdo === null) {
-        $dbPath = __DIR__ . DIRECTORY_SEPARATOR . '66Vizite.db';
-        $schemaPath = __DIR__ . DIRECTORY_SEPARATOR . 'schema.sql';
-
-        $pdo = new PDO('sqlite:' . $dbPath);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-        $pdo->exec('PRAGMA foreign_keys = ON;');
-
-        if (is_file($schemaPath)) {
-            $pdo->exec(file_get_contents($schemaPath));
-        }
+        $cfg = dbConfig();
+        $pdo = new PDO(dbDsn(), $cfg['user'], $cfg['pass'], [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+        // CURRENT_TIMESTAMP varsayılanları ile UTC_TIMESTAMP() tetikleyicileri aynı saat diliminde olsun.
+        $pdo->exec("SET time_zone = '+00:00'");
     }
 
     return $pdo;
 }
 
+/*
+ * Uygulama katmanındaki tüm veri işlemleri saklı yordam çağrısıyla yapılır.
+ * Ham veri sorgusu bulunmaz; tüm işlemler saklı yordamlar üzerinden yürür.
+ */
+function callProcRows(string $call, array $params = []): array {
+    $stmt = getDbConnection()->prepare($call);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return $rows;
+}
+
+function callProcRow(string $call, array $params = []): ?array {
+    $rows = callProcRows($call, $params);
+    return $rows[0] ?? null;
+}
+
+function callProcCell(string $call, array $params = []) {
+    $row = callProcRow($call, $params);
+    return $row === null ? null : reset($row);
+}
+
 function registerUser(string $fullName, string $email, string $password, string $planTier = 'free', string $phoneNumber = '', string $occupation = ''): array {
-    $db = getDbConnection();
     $email = strtolower(trim($email));
     $fullName = trim($fullName);
     $phoneNumber = trim($phoneNumber);
@@ -38,33 +58,26 @@ function registerUser(string $fullName, string $email, string $password, string 
         $planTier = 'free';
     }
 
-    $checkStmt = $db->prepare('SELECT id FROM users WHERE email = :email');
-    $checkStmt->execute([':email' => $email]);
+    $result = callProcRow(
+        'CALL sp_user_register(?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+            $fullName,
+            $email,
+            password_hash($password, PASSWORD_BCRYPT),
+            bin2hex(random_bytes(16)),
+            $phoneNumber === '' ? null : $phoneNumber,
+            $occupation === '' ? null : $occupation,
+            $role,
+            $planTier,
+        ]
+    );
 
-    if ($checkStmt->fetch()) {
+    if (($result['status'] ?? '') === 'DUPLICATE') {
         throw new InvalidArgumentException('Bu e-posta adresi ile kayıtlı bir hesap zaten var.');
     }
 
-    $insertStmt = $db->prepare('
-        INSERT INTO users (full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier)
-        VALUES (:full_name, :email, :password_hash, :salt, :phone_number, :occupation, :role, :plan_tier)
-    ');
-
-    $insertStmt->execute([
-        ':full_name' => $fullName,
-        ':email' => $email,
-        ':password_hash' => password_hash($password, PASSWORD_BCRYPT),
-        ':salt' => bin2hex(random_bytes(16)),
-        ':phone_number' => $phoneNumber === '' ? null : $phoneNumber,
-        ':occupation' => $occupation === '' ? null : $occupation,
-        ':role' => $role,
-        ':plan_tier' => $planTier,
-    ]);
-
-    $userId = (int)$db->lastInsertId();
-
     return [
-        'id' => $userId,
+        'id' => (int)($result['user_id'] ?? 0),
         'fullName' => $fullName,
         'email' => $email,
         'planTier' => $planTier,
@@ -75,20 +88,17 @@ function registerUser(string $fullName, string $email, string $password, string 
 }
 
 function authenticateUser(string $email, string $password): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT * FROM users WHERE email = :email');
-    $stmt->execute([':email' => strtolower(trim($email))]);
-    $user = $stmt->fetch();
+    $user = callProcRow('CALL sp_user_authenticate(?)', [strtolower(trim($email))]);
 
-    if (!$user) {
+    if ($user === null) {
         throw new InvalidArgumentException('E-posta adresi veya şifre hatalı.');
     }
 
-    $isPasswordValid = password_verify($password, $user['password_hash']);
+    $isPasswordValid = password_verify($password, (string)$user['password_hash']);
 
     if (!$isPasswordValid && !empty($user['salt'])) {
-        $pbkdf2Hash = hash_pbkdf2('sha512', $password, $user['salt'], 100000, 128);
-        $isPasswordValid = hash_equals($user['password_hash'], $pbkdf2Hash);
+        $pbkdf2Hash = hash_pbkdf2('sha512', $password, (string)$user['salt'], 100000, 128);
+        $isPasswordValid = hash_equals((string)$user['password_hash'], $pbkdf2Hash);
     }
 
     if (!$isPasswordValid) {
@@ -106,142 +116,105 @@ function authenticateUser(string $email, string $password): array {
 }
 
 function getAllUsers(): array {
-    $stmt = getDbConnection()->query('SELECT id, full_name, email, role, plan_tier, created_at FROM users ORDER BY id DESC');
-    return $stmt->fetchAll();
+    return callProcRows('CALL sp_user_get_all()');
 }
 
 function getUserById(int $userId): ?array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT id, full_name, email, plan_tier, role, phone_number, occupation, created_at FROM users WHERE id = :id');
-    $stmt->execute([':id' => $userId]);
-    $user = $stmt->fetch();
-    return $user ?: null;
+    return callProcRow('CALL sp_user_get_by_id(?)', [$userId]);
+}
+
+function findUserIdByEmail(string $email): ?int {
+    $row = callProcRow('CALL sp_user_id_by_email(?)', [strtolower(trim($email))]);
+    return $row === null ? null : (int)$row['id'];
 }
 
 function createVehicle(int $userId, string $plateNumber, string $brandModel = '', string $color = '', string $ownerName = '', string $contactPhone = ''): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('
-        INSERT INTO vehicles (user_id, plate_number, brand_model, color, owner_name, contact_phone)
-        VALUES (:user_id, :plate_number, :brand_model, :color, :owner_name, :contact_phone)
-    ');
-    $stmt->execute([
-        ':user_id' => $userId,
-        ':plate_number' => trim($plateNumber),
-        ':brand_model' => trim($brandModel),
-        ':color' => trim($color),
-        ':owner_name' => trim($ownerName) === '' ? null : trim($ownerName),
-        ':contact_phone' => trim($contactPhone) === '' ? null : trim($contactPhone),
-    ]);
+    $plateNumber = trim($plateNumber);
+    $brandModel = trim($brandModel);
+    $color = trim($color);
+    $ownerName = trim($ownerName);
+    $contactPhone = trim($contactPhone);
+
+    $result = callProcRow(
+        'CALL sp_vehicle_create(?, ?, ?, ?, ?, ?)',
+        [
+            $userId,
+            $plateNumber,
+            $brandModel,
+            $color,
+            $ownerName === '' ? null : $ownerName,
+            $contactPhone === '' ? null : $contactPhone,
+        ]
+    );
+
     return [
-        'id' => (int)$db->lastInsertId(),
+        'id' => (int)($result['id'] ?? 0),
         'userId' => $userId,
-        'plateNumber' => trim($plateNumber),
-        'brandModel' => trim($brandModel),
-        'color' => trim($color),
-        'ownerName' => trim($ownerName) === '' ? null : trim($ownerName),
-        'contactPhone' => trim($contactPhone) === '' ? null : trim($contactPhone),
+        'plateNumber' => $plateNumber,
+        'brandModel' => $brandModel,
+        'color' => $color,
+        'ownerName' => $ownerName === '' ? null : $ownerName,
+        'contactPhone' => $contactPhone === '' ? null : $contactPhone,
     ];
 }
 
 function getVehiclesByUserId(int $userId): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT * FROM vehicles WHERE user_id = :user_id ORDER BY id DESC');
-    $stmt->execute([':user_id' => $userId]);
-    return $stmt->fetchAll();
+    return callProcRows('CALL sp_vehicle_list(?)', [$userId]);
 }
 
 function createQrCode(int $vehicleId, ?int $purchaseId = null, string $callNumber = '', string $autoMessage = ''): array {
-    $db = getDbConnection();
+    $qrToken = bin2hex(random_bytes(32));
+    $callNumber = trim($callNumber);
+    $autoMessage = trim($autoMessage);
 
-    $vehStmt = $db->prepare('SELECT * FROM vehicles WHERE id = :id');
-    $vehStmt->execute([':id' => $vehicleId]);
-    $vehicle = $vehStmt->fetch();
+    $result = callProcRow(
+        'CALL sp_qr_create(?, ?, ?, ?, ?)',
+        [$vehicleId, $purchaseId, $qrToken, $callNumber === '' ? null : $callNumber, $autoMessage === '' ? null : $autoMessage]
+    );
 
-    if (!$vehicle) {
+    if (($result['status'] ?? '') === 'NOT_FOUND') {
         throw new InvalidArgumentException('Seçilen araç bulunamadı.');
     }
 
-    if ($purchaseId === null && $vehicle && isset($vehicle['user_id'])) {
-        $pStmt = $db->prepare('SELECT id FROM purchases WHERE user_id = :uid AND status = \'completed\' ORDER BY id DESC LIMIT 1');
-        $pStmt->execute([':uid' => $vehicle['user_id']]);
-        $pRow = $pStmt->fetch();
-        if ($pRow) {
-            $purchaseId = (int)$pRow['id'];
-        }
-    }
-
-    $qrToken = bin2hex(random_bytes(32));
-    $stmt = $db->prepare('
-        INSERT INTO qr_codes (vehicle_id, qr_token, purchase_id, call_number, auto_message)
-        VALUES (:vehicle_id, :qr_token, :purchase_id, :call_number, :auto_message)
-    ');
-    $stmt->execute([
-        ':vehicle_id' => $vehicleId,
-        ':qr_token' => $qrToken,
-        ':purchase_id' => $purchaseId,
-        ':call_number' => trim($callNumber) === '' ? null : trim($callNumber),
-        ':auto_message' => trim($autoMessage) === '' ? null : trim($autoMessage),
-    ]);
-
-    $newId = (int)$db->lastInsertId();
+    $effectiveCallNumber = $callNumber === '' ? ($result['contact_phone'] ?? null) : $callNumber;
 
     return [
-        'id' => $newId,
+        'id' => (int)($result['id'] ?? 0),
         'vehicle_id' => $vehicleId,
         'vehicleId' => $vehicleId,
         'qr_token' => $qrToken,
         'qrToken' => $qrToken,
-        'purchase_id' => $purchaseId,
-        'purchaseId' => $purchaseId,
+        'purchase_id' => isset($result['purchase_id']) ? (int)$result['purchase_id'] : null,
+        'purchaseId' => isset($result['purchase_id']) ? (int)$result['purchase_id'] : null,
         'is_active' => 1,
         'isActive' => 1,
-        'call_number' => trim($callNumber) === '' ? ($vehicle['contact_phone'] ?? null) : trim($callNumber),
-        'callNumber' => trim($callNumber) === '' ? ($vehicle['contact_phone'] ?? null) : trim($callNumber),
-        'auto_message' => trim($autoMessage) === '' ? null : trim($autoMessage),
-        'autoMessage' => trim($autoMessage) === '' ? null : trim($autoMessage),
-        'plate_number' => $vehicle['plate_number'] ?? '',
-        'brand_model' => $vehicle['brand_model'] ?? '',
-        'color' => $vehicle['color'] ?? '',
+        'call_number' => $effectiveCallNumber,
+        'callNumber' => $effectiveCallNumber,
+        'auto_message' => $autoMessage === '' ? null : $autoMessage,
+        'autoMessage' => $autoMessage === '' ? null : $autoMessage,
+        'plate_number' => $result['plate_number'] ?? '',
+        'brand_model' => $result['brand_model'] ?? '',
+        'color' => $result['color'] ?? '',
         'created_at' => date('Y-m-d H:i:s'),
     ];
 }
 
 function getQrCodesByUserId(int $userId): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('
-        SELECT qc.*, v.plate_number, v.brand_model, v.color, v.user_id, p.package_name, p.amount
-        FROM qr_codes qc
-        INNER JOIN vehicles v ON v.id = qc.vehicle_id
-        LEFT JOIN purchases p ON p.id = qc.purchase_id
-        WHERE v.user_id = :user_id
-        ORDER BY qc.created_at DESC
-    ');
-    $stmt->execute([':user_id' => $userId]);
-    return $stmt->fetchAll();
+    return callProcRows('CALL sp_qr_list_by_user(?)', [$userId]);
 }
 
 function getPurchasesByUserId(int $userId): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT * FROM purchases WHERE user_id = :user_id ORDER BY created_at DESC');
-    $stmt->execute([':user_id' => $userId]);
-    return $stmt->fetchAll();
+    return callProcRows('CALL sp_purchase_list_by_user(?)', [$userId]);
 }
 
 function createPurchase(int $userId, string $packageName, int $quantity = 1, float $amount = 0): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('
-        INSERT INTO purchases (user_id, package_name, quantity, amount, status)
-        VALUES (:user_id, :package_name, :quantity, :amount, :status)
-    ');
-    $stmt->execute([
-        ':user_id' => $userId,
-        ':package_name' => $packageName,
-        ':quantity' => $quantity,
-        ':amount' => $amount,
-        ':status' => 'completed',
-    ]);
+    $result = callProcRow(
+        'CALL sp_purchase_create(?, ?, ?, ?)',
+        [$userId, $packageName, $quantity, $amount]
+    );
+
     return [
-        'id' => (int)$db->lastInsertId(),
+        'id' => (int)($result['id'] ?? 0),
         'userId' => $userId,
         'packageName' => $packageName,
         'quantity' => $quantity,
@@ -258,195 +231,149 @@ function gecerliAracRenkleri(): array {
 }
 
 function findVehicleByPlate(int $userId, string $plateNumber, int $excludeId = 0): ?array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT * FROM vehicles WHERE user_id = :user_id AND plate_number = :plate AND id != :exclude LIMIT 1');
-    $stmt->execute([':user_id' => $userId, ':plate' => trim($plateNumber), ':exclude' => $excludeId]);
-    $row = $stmt->fetch();
-    return $row ?: null;
+    return callProcRow('CALL sp_vehicle_find_by_plate(?, ?, ?)', [$userId, trim($plateNumber), $excludeId]);
 }
 
 function getVehicleForOwner(int $vehicleId, int $userId): ?array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT * FROM vehicles WHERE id = :id AND user_id = :user_id');
-    $stmt->execute([':id' => $vehicleId, ':user_id' => $userId]);
-    $row = $stmt->fetch();
-    return $row ?: null;
+    return callProcRow('CALL sp_vehicle_get_for_owner(?, ?)', [$vehicleId, $userId]);
+}
+
+function updateVehicleForOwner(int $vehicleId, int $userId, string $plateNumber, string $brandModel, string $color, string $ownerName, string $contactPhone): bool {
+    $result = callProcRow(
+        'CALL sp_vehicle_update(?, ?, ?, ?, ?, ?, ?)',
+        [
+            $vehicleId,
+            $userId,
+            $plateNumber,
+            $brandModel === '' ? null : $brandModel,
+            $color === '' ? null : $color,
+            $ownerName === '' ? null : $ownerName,
+            $contactPhone === '' ? null : $contactPhone,
+        ]
+    );
+    return (int)($result['affected'] ?? 0) > 0;
+}
+
+function deleteVehicleForOwner(int $vehicleId, int $userId): bool {
+    $result = callProcRow('CALL sp_vehicle_delete(?, ?)', [$vehicleId, $userId]);
+    return (int)($result['affected'] ?? 0) > 0;
 }
 
 function getActiveQrByToken(string $token): ?array {
-    $db = getDbConnection();
-    $stmt = $db->prepare('
-        SELECT qc.*, v.plate_number, v.brand_model, v.color, v.owner_name, v.contact_phone as vehicle_contact
-        FROM qr_codes qc
-        LEFT JOIN vehicles v ON v.id = qc.vehicle_id
-        WHERE qc.qr_token = :token AND qc.is_active = 1
-    ');
-    $stmt->execute([':token' => $token]);
-    $row = $stmt->fetch();
-    return $row ?: null;
+    return callProcRow('CALL sp_qr_get_active_by_token(?)', [$token]);
+}
+
+function getQrCodeById(int $qrId): ?array {
+    return callProcRow('CALL sp_qr_get_by_id(?)', [$qrId]);
 }
 
 function incrementQrScanCount(int $qrId): void {
-    $db = getDbConnection();
-    $db->prepare('UPDATE qr_codes SET scan_count = scan_count + 1 WHERE id = :id AND is_active = 1')->execute([':id' => $qrId]);
+    callProcRows('CALL sp_qr_increment_scan(?)', [$qrId]);
 }
 
 function setQrActive(int $qrId, int $userId, bool $active): bool {
-    $db = getDbConnection();
-    $stmt = $db->prepare('
-        UPDATE qr_codes SET is_active = :active
-        WHERE id = :id AND vehicle_id IN (SELECT id FROM vehicles WHERE user_id = :user_id)
-    ');
-    $stmt->execute([':active' => $active ? 1 : 0, ':id' => $qrId, ':user_id' => $userId]);
-    return $stmt->rowCount() > 0;
+    $result = callProcRow('CALL sp_qr_set_active(?, ?, ?)', [$qrId, $userId, $active ? 1 : 0]);
+    return (int)($result['affected'] ?? 0) > 0;
 }
 
 function rotateQrToken(int $qrId, int $userId): ?array {
-    $db = getDbConnection();
-    $check = $db->prepare('
-        SELECT qc.id FROM qr_codes qc
-        INNER JOIN vehicles v ON v.id = qc.vehicle_id
-        WHERE qc.id = :id AND v.user_id = :user_id
-    ');
-    $check->execute([':id' => $qrId, ':user_id' => $userId]);
-    if (!$check->fetch()) {
+    $qrToken = bin2hex(random_bytes(32));
+    $result = callProcRow('CALL sp_qr_rotate(?, ?, ?)', [$qrId, $userId, $qrToken]);
+
+    if (($result['status'] ?? '') === 'NOT_FOUND') {
         return null;
     }
 
-    $qrToken = bin2hex(random_bytes(32));
-    $stmt = $db->prepare('UPDATE qr_codes SET qr_token = :token, is_active = 1 WHERE id = :id');
-    $stmt->execute([':token' => $qrToken, ':id' => $qrId]);
-
-    $fetch = $db->prepare('
-        SELECT qc.*, v.plate_number, v.brand_model, v.color, v.user_id, p.package_name, p.amount
-        FROM qr_codes qc
-        LEFT JOIN vehicles v ON v.id = qc.vehicle_id
-        LEFT JOIN purchases p ON p.id = qc.purchase_id
-        WHERE qc.id = :id
-    ');
-    $fetch->execute([':id' => $qrId]);
-    $row = $fetch->fetch();
-    return $row ?: null;
+    return getQrCodeById($qrId);
 }
 
 function deleteQrCodeByOwner(int $qrId, int $userId): bool {
-    $db = getDbConnection();
-    $stmt = $db->prepare('
-        DELETE FROM qr_codes
-        WHERE id = :id AND vehicle_id IN (SELECT id FROM vehicles WHERE user_id = :user_id)
-    ');
-    $stmt->execute([':id' => $qrId, ':user_id' => $userId]);
-    return $stmt->rowCount() > 0;
+    $result = callProcRow('CALL sp_qr_delete(?, ?)', [$qrId, $userId]);
+    return (int)($result['affected'] ?? 0) > 0;
 }
 
 function setPlanTier(int $userId, string $plan): bool {
-    $db = getDbConnection();
-    $stmt = $db->prepare("UPDATE users SET plan_tier = :plan, updated_at = CURRENT_TIMESTAMP WHERE id = :id");
-    $stmt->execute([':plan' => $plan, ':id' => $userId]);
-    return $stmt->rowCount() > 0;
+    $result = callProcRow('CALL sp_user_set_plan(?, ?)', [$userId, $plan]);
+    return (int)($result['affected'] ?? 0) > 0;
 }
 
 function updateUserProfile(int $userId, string $fullName, string $phoneNumber, string $occupation): void {
-    $db = getDbConnection();
-    $stmt = $db->prepare("UPDATE users SET full_name = :full_name, phone_number = :phone_number, occupation = :occupation, updated_at = CURRENT_TIMESTAMP WHERE id = :id");
-    $stmt->execute([
-        ':full_name' => trim($fullName),
-        ':phone_number' => trim($phoneNumber) === '' ? null : trim($phoneNumber),
-        ':occupation' => trim($occupation) === '' ? null : trim($occupation),
-        ':id' => $userId,
-    ]);
+    callProcRows(
+        'CALL sp_user_update_profile(?, ?, ?, ?)',
+        [
+            $userId,
+            trim($fullName),
+            trim($phoneNumber) === '' ? null : trim($phoneNumber),
+            trim($occupation) === '' ? null : trim($occupation),
+        ]
+    );
 }
 
 function updateUserPassword(int $userId, string $newPassword): void {
-    $db = getDbConnection();
-    $stmt = $db->prepare("UPDATE users SET password_hash = :hash, updated_at = CURRENT_TIMESTAMP WHERE id = :id");
-    $stmt->execute([':hash' => password_hash($newPassword, PASSWORD_BCRYPT), ':id' => $userId]);
+    callProcRows('CALL sp_user_update_password(?, ?)', [$userId, password_hash($newPassword, PASSWORD_BCRYPT)]);
 }
 
 function verifyCurrentPassword(int $userId, string $password): bool {
-    $db = getDbConnection();
-    $stmt = $db->prepare('SELECT password_hash, salt FROM users WHERE id = :id');
-    $stmt->execute([':id' => $userId]);
-    $user = $stmt->fetch();
-    if (!$user) {
+    $user = callProcRow('CALL sp_user_get_password(?)', [$userId]);
+    if ($user === null) {
         return false;
     }
-    if (password_verify($password, $user['password_hash'])) {
+    if (password_verify($password, (string)$user['password_hash'])) {
         return true;
     }
     if (!empty($user['salt'])) {
-        return hash_equals($user['password_hash'], hash_pbkdf2('sha512', $password, $user['salt'], 100000, 128));
+        return hash_equals((string)$user['password_hash'], hash_pbkdf2('sha512', $password, (string)$user['salt'], 100000, 128));
     }
     return false;
 }
 
 function recordRateLimitAttempt(string $attemptKey): void {
-    $db = getDbConnection();
-    $db->prepare('INSERT INTO login_attempts (attempt_key) VALUES (:key)')->execute([':key' => $attemptKey]);
-    $db->prepare("DELETE FROM login_attempts WHERE attempted_at < datetime('now', '-1 day')")->execute();
+    callProcRows('CALL sp_rate_limit_record(?)', [$attemptKey]);
 }
 
 function countRecentRateLimitAttempts(string $attemptKey, int $windowMinutes = 15): int {
-    $db = getDbConnection();
-    $stmt = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE attempt_key = :key AND attempted_at >= datetime('now', :window)");
-    $stmt->execute([':key' => $attemptKey, ':window' => sprintf('-%d minutes', $windowMinutes)]);
-    return (int)$stmt->fetchColumn();
+    $cutoff = gmdate('Y-m-d H:i:s', time() - ($windowMinutes * 60));
+    return (int)callProcCell('CALL sp_rate_limit_count(?, ?)', [$attemptKey, $cutoff]);
 }
 
 function createPasswordResetToken(int $userId, int $ttlSeconds = 3600): string {
-    $db = getDbConnection();
-    $db->prepare("DELETE FROM password_resets WHERE user_id = :user_id OR expires_at < datetime('now')")->execute([':user_id' => $userId]);
     $token = bin2hex(random_bytes(32));
-    $stmt = $db->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (:user_id, :token_hash, :expires_at)');
-    $stmt->execute([
-        ':user_id' => $userId,
-        ':token_hash' => hash('sha256', $token),
-        ':expires_at' => gmdate('Y-m-d H:i:s', time() + $ttlSeconds),
-    ]);
+    callProcRows(
+        'CALL sp_password_reset_create(?, ?, ?)',
+        [$userId, hash('sha256', $token), gmdate('Y-m-d H:i:s', time() + $ttlSeconds)]
+    );
     return $token;
 }
 
 function resetPasswordWithToken(string $rawToken, string $newPassword): array {
-    $db = getDbConnection();
-    $stmt = $db->prepare("DELETE FROM password_resets WHERE expires_at < datetime('now')");
-    $stmt->execute();
+    $result = callProcRow(
+        'CALL sp_password_reset_consume(?, ?)',
+        [hash('sha256', $rawToken), password_hash($newPassword, PASSWORD_BCRYPT)]
+    );
 
-    $stmt = $db->prepare('SELECT id, user_id FROM password_resets WHERE token_hash = :hash AND expires_at >= datetime(\'now\')');
-    $stmt->execute([':hash' => hash('sha256', $rawToken)]);
-    $row = $stmt->fetch();
-
-    if (!$row) {
+    if (($result['status'] ?? '') === 'INVALID') {
         throw new InvalidArgumentException('Şifre sıfırlama bağlantısı geçersiz veya süresi dolmuş.');
     }
 
-    updateUserPassword((int)$row['user_id'], $newPassword);
-
-    $db->prepare('DELETE FROM password_resets WHERE id = :id')->execute([':id' => (int)$row['id']]);
-
-    return ['user_id' => (int)$row['user_id']];
+    return ['user_id' => (int)($result['user_id'] ?? 0)];
 }
 
 function getAdminStats(): array {
-    $db = getDbConnection();
+    $row = callProcRow('CALL sp_admin_stats()') ?? [];
     return [
-        'userCount' => (int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn(),
-        'vehicleCount' => (int)$db->query('SELECT COUNT(*) FROM vehicles')->fetchColumn(),
-        'activeQrCount' => (int)$db->query('SELECT COUNT(*) FROM qr_codes WHERE is_active = 1')->fetchColumn(),
-        'totalScans' => (int)$db->query('SELECT COALESCE(SUM(scan_count), 0) FROM qr_codes')->fetchColumn(),
+        'userCount' => (int)($row['user_count'] ?? 0),
+        'vehicleCount' => (int)($row['vehicle_count'] ?? 0),
+        'activeQrCount' => (int)($row['active_qr_count'] ?? 0),
+        'totalScans' => (int)($row['total_scans'] ?? 0),
     ];
 }
 
 function deleteUserById(int $userId): bool {
-    $db = getDbConnection();
-    $stmt = $db->prepare('DELETE FROM users WHERE id = :id');
-    $stmt->execute([':id' => $userId]);
-    return $stmt->rowCount() > 0;
+    $result = callProcRow('CALL sp_admin_user_delete(?)', [$userId]);
+    return (int)($result['affected'] ?? 0) > 0;
 }
 
 function updateAdminUserFields(int $userId, string $role, string $planTier): bool {
-    $db = getDbConnection();
-    $stmt = $db->prepare("UPDATE users SET role = :role, plan_tier = :plan_tier, updated_at = CURRENT_TIMESTAMP WHERE id = :id");
-    $stmt->execute([':role' => $role, ':plan_tier' => $planTier, ':id' => $userId]);
-    return $stmt->rowCount() > 0;
+    $result = callProcRow('CALL sp_admin_user_update(?, ?, ?)', [$userId, $role, $planTier]);
+    return (int)($result['affected'] ?? 0) > 0;
 }
-

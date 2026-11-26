@@ -33,12 +33,17 @@ try {
                 json_response(['success' => false, 'message' => 'Kullanıcı bulunamadı.'], 404);
             }
 
-            if (!in_array($role, ['root', 'admin', 'member', 'business', 'user'], true)) {
+            if (!in_array($role, ['root', 'admin', 'user'], true)) {
                 json_response(['success' => false, 'message' => 'Geçersiz rol seçimi.'], 400);
             }
 
             if (!in_array($plan, ['free', 'pro', 'business'], true)) {
                 json_response(['success' => false, 'message' => 'Geçersiz plan seçimi.'], 400);
+            }
+
+            // Root rolü yalnızca mevcut root hesabında kalabilir; başkasına atanamaz.
+            if ($role === 'root' && $targetId !== $adminId) {
+                json_response(['success' => false, 'message' => 'Root yetkisi başka bir kullanıcıya atanamaz.'], 400);
             }
 
             // Yetki Sınırı: Rol atama/değiştirme yalnızca Root Admin tarafından yapılabilir

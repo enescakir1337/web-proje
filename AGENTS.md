@@ -6,7 +6,7 @@ Guidance for AI agents working in this repository.
 
 **66 Vizite** — a Turkish-language web app (vehicle QR "visit card" service). Users register, add vehicles, and generate QR codes for their vehicle windows so that in case of improper parking or blocked roads, anyone who scans the code can immediately and directly reach the vehicle owner via phone call, WhatsApp, or SMS. All UI text, user-facing messages, and comments are **Turkish (UTF-8)** — keep new strings Turkish unless told otherwise.
 
-Stack: plain **PHP 8 backend** + **vanilla HTML/CSS/JS frontend**. No Composer, no npm, no frameworks, no build step, no tests, no linters, no CI. SQLite via PDO is the only store. Target deployment is **shared hosting (Apache + `.htaccess`)**; Docker is local-testing-only via `baslat.sh`.
+Stack: plain **PHP 8 backend** + **vanilla HTML/CSS/JS frontend**. No Composer, no npm, no frameworks, no build step, no tests, no linters, no CI. **MySQL 8 via PDO** is the only store: application code issues `CALL ...` only; all data access lives in stored procedures in `backend/database/schema.sql`. Target deployment is **shared hosting (Apache + `.htaccess`, MySQL)**; Docker is local-testing-only via `baslat.sh` (web + MySQL containers).
 
 ## Running the App
 
@@ -16,10 +16,10 @@ Stack: plain **PHP 8 backend** + **vanilla HTML/CSS/JS frontend**. No Composer, 
 php -S 0.0.0.0:8000 -t frontend backend/router.php   # Docker'siz altarnatif
 ```
 
-- `baslat.bat` remains the Windows launcher (probes Laragon/XAMPP).
+- `baslat.bat` remains the Windows launcher (probes PATH, winget PHP, Laragon/XAMPP) and runs `backend/database/kurulum.php` before starting the server.
 - On shared hosting, `.htaccess` (repo root) routes `/api/*` → `backend/api/index.php` and serves everything else from `frontend/`. **There is exactly ONE route table: `$routes` in `backend/api/index.php`.** `router.php` (built-in dev server) delegates all `/api/*` to it; adding an API endpoint means adding one line there plus the PHP file — nothing else.
 - Binding to `0.0.0.0` is intentional: phones on the LAN must be able to open scanned QR URLs.
-- Requires PHP >= 8.0 (`str_starts_with` era; dev uses 8.3), `pdo_sqlite`, standard `session`. `mail()` is used only for password-reset on the hosting target (returns false in containers — that's expected in dev).
+- Requires PHP >= 8.0 (`str_starts_with` era; dev uses 8.3), `pdo_mysql`, standard `session`. MySQL credentials come from `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASS`/`DB_ROOT_PASS` (`backend/database/config.php`); defaults are `vizite66` / `vizite` / `Vizite2026!`. `mail()` is used only for password-reset on the hosting target (returns false in containers — that's expected in dev).
 
 ## Architecture
 
@@ -38,9 +38,10 @@ php -S 0.0.0.0:8000 -t frontend backend/router.php   # Docker'siz altarnatif
 
 ### Data layer (backend/database/)
 
-- `db.php` is the **only** data layer (PDO + SQLite). `getDbConnection()` is a per-request static singleton; it applies `schema.sql` (all `CREATE ... IF NOT EXISTS`) on first connect — schema changes must stay idempotent **and** tolerate the committed `.db` file's existing rows (e.g. the duplicate `TEST123` plates predate the per-user plate-uniqueness API check; no UNIQUE index was added for that reason).
-- `PRAGMA foreign_keys = ON` per connection. Cascades: users→vehicles→qr_codes (DELETE CASCADE), purchases→qr_codes (SET NULL).
-- Timestamps: SQLite `CURRENT_TIMESTAMP` is **UTC**; any PHP-computed datetime stored for comparison must use `gmdate()`.
+- `db.php` is the **only** data layer (PDO + MySQL). `getDbConnection()` is a per-request static singleton. Application code never writes raw SQL: helpers `callProcRows()` / `callProcRow()` / `callProcCell()` execute `CALL sp_*` and return result sets. Add a new procedure to `schema.sql` and expose a thin wrapper in `db.php`.
+- `schema.sql` holds tables, 32 stored procedures and 3 `BEFORE UPDATE` triggers (`trg_users_before_update`, `trg_vehicles_before_update`, `trg_qr_codes_before_update`) that maintain `updated_at`. Run `php backend/database/kurulum.php` after schema changes; it is idempotent (ignores duplicate table/column/index errors, drops and recreates routines/triggers).
+- InnoDB foreign keys handle cascades: users→vehicles→qr_codes (`DELETE CASCADE`), purchases→qr_codes (`SET NULL`).
+- Timestamps: procedures use MySQL `UTC_TIMESTAMP()`; any PHP-computed datetime passed to a procedure must use `gmdate()`. The legacy `66Vizite.db` is a reference backup only — do not read it at runtime.
 - Rate-limit counters live in `login_attempts` (hash of scope+IP), cleaned opportunistically.
 
 ### API endpoint pattern
@@ -84,26 +85,29 @@ QR payloads must be scannable **by phones on the same network** in dev: `dashboa
 There are no build/test/lint commands. Useful operations:
 
 ```bash
+# MySQL semasi / yordamlar / tetikleyiciler / ornek veri (tekrarlanabilir)
+php backend/database/kurulum.php
+
 # Yerlesik sunucu (Docker'siz)
 php -S 0.0.0.0:8000 -t frontend backend/router.php
 
 # API smoke (oturum gerektirir; genel 401 beklenir)
 curl -s localhost:8000/api/dashboard
 
-# SQLite DB incelemesi
-sqlite3 backend/database/66Vizite.db ".tables"
+# MySQL DB incelemesi
+mysql -h 127.0.0.1 -u vizite -p vizite66 -e "SHOW TABLES"
 
-# Sema sifirlama (ilk istekte kendini yeniden kurar)
-rm backend/database/66Vizite.db
+# Docker ile (web + MySQL)
+./baslat.sh
 ```
 
 ## Conventions & Gotchas Summary
 
 - Route registration in `backend/api/index.php` is mandatory for new endpoints.
 - `/api/users` and `/api/admin/users` require an admin **session**; registration can never produce an admin — seed admins via SQL (see README).
-- Keep bcrypt + PBKDF2 dual-path auth intact, or committed-DB users break.
-- UTC discipline: SQLite `CURRENT_TIMESTAMP` vs PHP `gmdate()` (password_resets, login_attempts).
-- Git history shows the SQLite binary `.db` is committed deliberately; don't load real user data, and don't be surprised by binary diffs.
+- Keep bcrypt + PBKDF2 dual-path auth intact, or migrated users break (`sp_user_authenticate` returns both `password_hash` and `salt`; verification stays in PHP).
+- UTC discipline: MySQL `UTC_TIMESTAMP()` in procedures vs PHP `gmdate()` (password_resets, login_attempts).
+- `backend/database/66Vizite.db` is the legacy SQLite backup kept for reference; the runtime never opens it. Seed data for MySQL is generated from it in `veritabani_kurulum.sql`.
 - **Turkish text edits can be byte-sensitive** (dotless ı `ı` vs `i`, `ü` vs `Ü`, "Vizit" vs "Vizite" spellings vary across files). When an exact-match edit with Turkish text fails, hex-dump the line (`sed -n 'Np' f | hexdump -C`) before retrying; prefer `python3` scripts over `edit` for such strings.
 - When writing HTML-entity strings through tooling, verify the entities survived (raw `&` etc. can be mangled); a `\u0026` escape inside JS string literals is the reliable pattern (see `escapeHtml`).
 - `docs/` holds product screenshots referenced from the README table (committed; refresh them after big UI changes via Playwright). The `.playwright-mcp/` scratch directory that captures them is gitignored.

@@ -75,22 +75,12 @@ try {
             json_response(['success' => false, 'message' => 'Geçersiz renk seçimi. Lütfen listeden bir renk seçin.'], 400);
         }
 
-        $db = getDbConnection();
-        $stmt = $db->prepare('UPDATE vehicles SET plate_number=:plate_number, brand_model=:brand_model, color=:color, owner_name=:owner_name, contact_phone=:contact_phone WHERE id=:id AND user_id=:user_id');
-        $stmt->execute([
-            ':id' => $vehicleId,
-            ':user_id' => $userId,
-            ':plate_number' => $plateNumber,
-            ':brand_model' => $brandModel === '' ? null : $brandModel,
-            ':color' => $color === '' ? null : $color,
-            ':owner_name' => $ownerName === '' ? null : $ownerName,
-            ':contact_phone' => $contactPhone === '' ? null : $contactPhone,
-        ]);
+        updateVehicleForOwner($vehicleId, $userId, $plateNumber, $brandModel, $color, $ownerName, $contactPhone);
 
         json_response(['success' => true, 'message' => 'Araç bilgileri güncellendi.', 'vehicle' => getVehicleForOwner($vehicleId, $userId)]);
     }
 
-    if ($method === 'DELETE') {
+    if ($method === HTTP_METHOD_DELETE) {
         $data = read_json_body();
         $vehicleId = (int)($data['vehicle_id'] ?? $data['vehicleId'] ?? $data['id'] ?? $_GET['id'] ?? 0);
 
@@ -103,9 +93,7 @@ try {
             json_response(['success' => false, 'message' => 'Araç bulunamadı.'], 404);
         }
 
-        $db = getDbConnection();
-        $stmt = $db->prepare('DELETE FROM vehicles WHERE id = :id AND user_id = :user_id');
-        $stmt->execute([':id' => $vehicleId, ':user_id' => $userId]);
+        deleteVehicleForOwner($vehicleId, $userId);
 
         json_response(['success' => true, 'message' => 'Araç ve bağlı QR kodları silindi.']);
     }

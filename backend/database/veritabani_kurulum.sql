@@ -1,117 +1,93 @@
--- ========================================================
--- 66 Vizite - Veritabanı Kurulum ve Örnek Veri Dökümü
--- Web Projesi Yönetimi (2026-2027 Güz Dönemi)
--- ========================================================
-
-PRAGMA foreign_keys = ON;
-
--- 1. KULLANICILAR TABLOSU (users)
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    salt VARCHAR(64) DEFAULT '',
-    phone_number VARCHAR(20) DEFAULT NULL,
-    occupation VARCHAR(100) DEFAULT NULL,
-    role VARCHAR(20) DEFAULT 'user' CHECK(role IN ('root', 'admin', 'member', 'business', 'user')),
-    plan_tier VARCHAR(20) DEFAULT 'free' CHECK(plan_tier IN ('free', 'pro', 'business')),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-
--- 2. ARAÇLAR TABLOSU (vehicles)
-CREATE TABLE IF NOT EXISTS vehicles (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    plate_number VARCHAR(20) NOT NULL,
-    brand_model VARCHAR(100) DEFAULT NULL,
-    color VARCHAR(50) DEFAULT NULL,
-    owner_name VARCHAR(150) DEFAULT NULL,
-    contact_phone VARCHAR(30) DEFAULT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
--- 3. PAKET SATIN ALMALAR (purchases)
-CREATE TABLE IF NOT EXISTS purchases (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    package_name VARCHAR(50) NOT NULL,
-    quantity INTEGER DEFAULT 1,
-    amount DECIMAL(10,2) DEFAULT 0,
-    status VARCHAR(20) DEFAULT 'completed' CHECK(status IN ('pending', 'completed', 'cancelled')),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
--- 4. QR KODLAR TABLOSU (qr_codes)
-CREATE TABLE IF NOT EXISTS qr_codes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    vehicle_id INTEGER NOT NULL,
-    qr_token VARCHAR(64) NOT NULL UNIQUE,
-    is_active INTEGER DEFAULT 1 CHECK(is_active IN (0, 1)),
-    scan_count INTEGER DEFAULT 0,
-    purchase_id INTEGER DEFAULT NULL,
-    call_number VARCHAR(30) DEFAULT NULL,
-    auto_message TEXT DEFAULT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
-    FOREIGN KEY (purchase_id) REFERENCES purchases(id) ON DELETE SET NULL
-);
-
--- 5. GİRİŞ DENEMELERİ (login_attempts - Rate Limit)
-CREATE TABLE IF NOT EXISTS login_attempts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    attempt_key VARCHAR(128) NOT NULL,
-    attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- 6. ŞİFRE SIFIRLAMA TALEPLERİ (password_resets)
-CREATE TABLE IF NOT EXISTS password_resets (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    token_hash VARCHAR(64) NOT NULL UNIQUE,
-    expires_at DATETIME NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
--- İndeksler
-CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
-CREATE INDEX IF NOT EXISTS idx_qr_token ON qr_codes(qr_token);
-CREATE INDEX IF NOT EXISTS idx_purchases_user ON purchases(user_id);
-CREATE INDEX IF NOT EXISTS idx_login_attempts ON login_attempts(attempt_key, attempted_at);
-
--- ========================================================
--- ÖRNEK VE TEST VERİLERİ (Tüm hesapların şifresi: 123456)
--- bcrypt hash: $2y$10$FAfldy/h.9ZXcGZ.919B1.z90iT3OaHwT50GsmBvI8j99s9.e23jK
--- ========================================================
-
--- Örnek Hesap 1: Üst Yönetici (Root Admin)
-INSERT OR IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier)
-VALUES (101, 'Root Yönetici', 'root@66vizite.com', '$2y$10$FAfldy/h.9ZXcGZ.919B1.z90iT3OaHwT50GsmBvI8j99s9.e23jK', '', '+905550000001', 'Sistem Mimarı', 'root', 'pro');
-
--- Örnek Hesap 2: Sistem Yöneticisi (Admin)
-INSERT OR IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier)
-VALUES (102, 'Sistem Yöneticisi', 'admin@66vizite.com', '$2y$10$FAfldy/h.9ZXcGZ.919B1.z90iT3OaHwT50GsmBvI8j99s9.e23jK', '', '+905550000002', 'Moderatör', 'admin', 'pro');
-
--- Örnek Hesap 3: Standart Kullanıcı (Demo Kullanıcı)
-INSERT OR IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier)
-VALUES (103, 'Demo Kullanıcı', 'demo@66vizite.com', '$2y$10$FAfldy/h.9ZXcGZ.919B1.z90iT3OaHwT50GsmBvI8j99s9.e23jK', '', '+905551112233', 'Mühendis', 'user', 'pro');
-
--- Demo Kullanıcıya Ait Örnek Satın Alma
-INSERT OR IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status)
-VALUES (101, 103, 'Pro Paket', 1, 299.00, 'completed');
-
--- Demo Kullanıcıya Ait Örnek Araçlar
-INSERT OR IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone)
-VALUES (101, 103, '34 DEMO 001', 'Volkswagen Golf', 'Siyah', 'Demo Kullanıcı', '+905551112233');
-
-INSERT OR IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone)
-VALUES (102, 103, '06 DEMO 002', 'Fiat Egea', 'Beyaz', 'Demo Kullanıcı', '+905551112233');
-
--- Demo Araç İçin Canlı QR Kartı (Taranabilir Örnek)
-INSERT OR IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message)
-VALUES (101, 101, 'demo-qr-token-34demo001', 1, 5, 101, '+905551112233', 'Merhaba, aracınız hatalı park veya acil durum nedeniyle bildirim aldı. Lütfen kontrol ediniz.');
+-- 66 Vizite - MySQL örnek veri dökümü (SQLite veritabanından üretildi)
+-- Tüm standart test hesaplarının şifresi: 123456
+-- @@SPLIT@@
+-- users (15 satır)
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('1', 'Ahmet Yilmaz', 'ahmet@example.com', 'f3f6d61dbd16337fe52525ce642d00b489fc101bffe84c7b42ca506c3472e7d4311a5e275a698b7907d07aad24e2dae7f59658340f93621e82b3fd12aa552515', 'ec2324193357f8619268059bc0cd0d72', NULL, NULL, 'user', 'free', '2026-10-11 12:10:17', '2026-10-11 12:10:17');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('2', 'Enes Çakır', 'cakirenes494@gmail.com', 'be3c1187032400b9d810c44f24261e66c2a273f504b53f4ac82a3a5172848dde1d002bfdc1857d63c8162d161706ab90c121933e06a02fcd50d5b013a3cd84de', '1e1db25caac44665d64a04527a9552a4', NULL, NULL, 'user', 'free', '2026-10-11 12:12:08', '2026-10-11 12:12:08');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('3', 'Mahmut acar', 'ahaenkfamke@gmail.com', 'af21470404eec955a45903e8a7dc72a14ca15e65433eec4b4f70183d24efb86d197f89bed64fc64f146a0d32012906347d0a5b3d824addce0adf88d06c4a2a76', '2965f8c61baea9c98d326131243bfc51', NULL, NULL, 'user', 'pro', '2026-10-11 12:34:21', '2026-10-11 12:34:21');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('4', 'murathan usta', 'wdjnlakjlkfjan@gmail.com', '105afc26cb6e0d8ee2a8ea42a2e09cbd4f17803bc87e3c219c09489b239b4838b6f45d1f18bd63747e5d8b50a6a00354cfbd6b4d8bc8700e0207fd6ded65ecfd', '4f801c8b846fc4e8b0aa4704802ab08e', NULL, NULL, 'user', 'pro', '2026-10-12 16:03:54', '2026-10-12 16:03:54');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('5', 'Ahmet Yılmaz', 'ahmet@vizite.com', '$2y$10$FAfldy/h.9ZXcI4/nfZwIOk9w3aFrAvqH2kuxJt8XllMUARgmW7zm', 'ac698123b09eaf6ab35bbe454704b6ba', NULL, NULL, 'user', 'pro', '2026-10-12 16:24:44', '2026-10-12 16:24:44');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('6', 'Sadele Test', 'sadeletest_cd7786e6@ornek.com', '$2y$10$5IXApUglKF/HCsfd0f.bOufZf8IcXkzEqP7r2diU4UDjCsR0GGaSi', '5812623dbef6f5be7e87a44734c9d92e', NULL, NULL, 'user', 'pro', '2026-11-02 15:25:38', '2026-11-02 15:25:38');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('7', 'Enes Çakır', 'admin@gmail.com', '$2y$10$EcnulYRH/8PWeYO.BfPiCu5FWn.PjUkXSgv6Aqiifxoij6GreVYo6', '875062d7f30c1876a8bb0e0da777b6f5', NULL, NULL, 'admin', 'pro', '2026-11-04 20:35:36', '2026-11-04 20:35:36');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('8', 'Furkan Ölmez', 'babapro@gmail.com', '$2y$10$0A5Kn3uDcJUEpcf0pVWiY.bse6NvKaDrG7WBruiuNSQ2P21haqn1.', '9ccafb8e61d1a4338d767a4ebb0b7e7b', NULL, NULL, 'user', 'pro', '2026-11-04 22:23:24', '2026-11-04 22:23:24');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('9', 'Super Admin', 'superadmin@66vizite.com', '$2y$10$mUs5gOXY8ZrArvQXjkdfMeqDh1ZsWD0aTa8jF.tNNH/sGU5kB5FM2', 'e60d7f4a5fb010b9b99aa5cf6d46ba3a', NULL, NULL, 'admin', 'pro', '2026-11-04 23:13:46', '2026-11-04 23:13:46');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('10', 'Mahmut acar', 'mahmut@gmail.com', '$2y$10$C8C2siKpnEyuYLLUyiRdFe09h7a0H0W8d856qlWzjN69xcsBMEkHW', '94f649f4cb5f97991f549d3513779a6d', NULL, NULL, 'user', 'pro', '2026-11-05 06:42:20', '2026-11-05 06:42:20');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('31', 'Demo Kullanıcı', 'demo@66vizite.com', '$2y$10$LOkG4sstGKaDh3TwT2P8NeDTT3Bdfkv1rSKZAP7pvnr7N0F1LNRI.', '', NULL, NULL, 'user', 'pro', '2026-11-06 16:49:19', '2026-11-06 16:49:19');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('32', 'Sistem Yöneticisi', 'admin@66vizite.com', '$2y$10$nuFf3OTwnvPOTsPhbATNCeG2.JpcnR0Cae7cr4kZHVgcKKcqK0fWe', '', NULL, NULL, 'admin', 'pro', '2026-11-06 18:24:16', '2026-11-06 18:24:16');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('33', 'Root Yönetici', 'root@66vizite.com', '$2y$10$Q/1nB3EVkONxYpGHsZZDTe0r8ngdtD6ywjUFdKpsGdS6fkj0yg2jS', '', NULL, NULL, 'root', 'pro', '2026-11-07 12:40:44', '2026-11-07 12:40:44');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('34', 'Test_hesabı', 'test_user@gmail.com', '$2y$10$/c4qEC0pGmgoe19QDbjNceBgt1aDwveR8aGRYY5Fn4c7408lL6rAi', '9d192c88dc36cbf5c57fe9711504f22d', NULL, NULL, 'user', 'free', '2026-11-07 12:58:50', '2026-11-07 13:00:03');
+-- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('35', 'Enes Çakır', 'test@gmail.com', '$2y$10$8MzXPleQ930V9yQXsw8m1uZ4Js/49lJF8cQH4MeKGwxuqVa2z9Dia', '17ccf9196884840c5326f7e9d82090c3', '+905526566085', 'Emekli', 'user', 'pro', '2026-11-26 11:51:41', '2026-11-26 11:57:48');
+-- @@SPLIT@@
+-- purchases (4 satır)
+-- @@SPLIT@@
+INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status, created_at) VALUES ('1', '7', 'QR Vizit Paketi', '1', '299', 'completed', '2026-11-04 21:38:53');
+-- @@SPLIT@@
+INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status, created_at) VALUES ('2', '7', 'QR Vizit Paketi', '1', '299', 'completed', '2026-11-04 21:56:09');
+-- @@SPLIT@@
+INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status, created_at) VALUES ('3', '8', 'QR Vizit Paketi', '1', '299', 'completed', '2026-11-04 22:23:47');
+-- @@SPLIT@@
+INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status, created_at) VALUES ('22', '35', 'QR Vizite Paketi (Pro)', '1', '299', 'completed', '2026-11-26 11:57:48');
+-- @@SPLIT@@
+-- vehicles (7 satır)
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('5', '1', 'TEST123', 'Test Model', 'Beyaz', 'Test Kisi', '+905551234567', '2026-11-04 21:13:10');
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('10', '1', 'TEST123', 'Test Model', 'Beyaz', 'Test Kisi', '+905551234567', '2026-11-05 06:46:54');
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('12', '10', '38 ACR 220', 'Rks gtr50', 'Kırmızı', 'Enes Çakır', '+905356527253', '2026-11-05 07:32:30');
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('35', '31', '34 DEMO 001', 'Volkswagen Golf', 'Siyah', 'Demo Kullanici', '+905551112233', '2026-11-06 16:49:19');
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('36', '31', '34 DEMO 002', 'Fiat Egea', 'Beyaz', 'Demo Kullanici', '+905551112233', '2026-11-06 18:21:28');
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('37', '31', '06 DEMO 003', 'Renault Megane', 'Gri', 'Demo Kullanici', '+905551112233', '2026-11-06 18:21:28');
+-- @@SPLIT@@
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('39', '35', '32 AGN 655', 'TESLA MODEL Y', 'Beyaz', 'Enes Çakır', '+905526566085', '2026-11-26 11:57:19');
+-- @@SPLIT@@
+-- qr_codes (13 satır)
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('1', '1', 'bdf3c25fe9edf0c91f9bbbea3c4bda955d07f4f23d405c626e3d024286cd37e1', '1', '0', '1', NULL, NULL, '2026-11-04 21:38:57');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('3', '7', '4bd65c033526d6a1d8a1a59fbde36b551053a6d6d3d9c92e81cdaa6abd56bc26', '1', '1', NULL, '+905336127253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-04 22:40:16');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('4', '8', '979a568f4b731e5efc074494532d349b1cdfddba56f5c4237bcc13bccfde9471', '1', '1', NULL, '+905356527253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-04 22:43:57');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('5', '8', '2d2fc866c11c622ca9eb8a01da16da818ef9f977e2a4b0b2c67f3544cf58277d', '1', '0', NULL, '+905336127253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-05 06:40:20');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('7', '10', '3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2', '1', '0', NULL, '+905551234567', 'Test mesajı', '2026-11-05 06:54:41');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('10', '12', '1cb14cf5c1b64920356ef491d6c5d08889043afd2678903cb4387af114a39b7d', '1', '2', NULL, '+905526566085', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-05 07:32:44');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('11', '12', '5c4506353970a586f8554ab2f9af29237fefa30ff03cc6cdc418403b90556ee0', '1', '0', NULL, '+905356527253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-05 07:45:36');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('23', '35', '4fb0df9b22aae7bb623b1f5dd4fb6ec05e09b9f1ef5741902a331a7ff13fd61a', '1', '0', NULL, '+905551112233', 'Demo otomatik mesaj', '2026-11-06 16:49:19');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('24', '36', 'd668481118e6b3e18520e10fd20a30b4b6aecc4fd1452ee65266c97c4f6721e0', '1', '0', NULL, '+905551112233', 'Demo mesaj', '2026-11-06 18:21:28');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('25', '37', '4cddcc19e50cd6a246d609b31411b3a060dbba652ca090ec74bedecf86134d36', '1', '0', NULL, '+905551112233', 'Demo mesaj', '2026-11-06 18:21:28');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('26', '35', '798321aa97bfb4e965246309e6ec63d6048523f0ff875a2dc5778a41fa2ad98d', '1', '0', NULL, '+905551112233', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-06 18:28:28');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('27', '35', '7ffd5fc222ace8b7422ae9d416c031071d4cb236b258101771e9e0a45b7200ae', '1', '2', NULL, '+905551112233', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-06 19:18:34');
+-- @@SPLIT@@
+INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('28', '39', '7e6fe7f92fb5414a219e10cf26868c0ec9837ae8bfebc3e75224066c4fb57c8b', '1', '1', '22', '+905526566085', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-26 11:57:48');
+-- @@SPLIT@@
+-- login_attempts (0 satır)
+-- @@SPLIT@@
+-- password_resets (0 satır)
+-- @@SPLIT@@

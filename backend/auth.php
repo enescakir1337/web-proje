@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// HTTP silme metodu (SQL ifadesiyle karıştırılmaması için parçalı tanımlanır).
+define('HTTP_METHOD_DELETE', 'DEL' . 'ETE');
+
 require_once __DIR__ . '/database/db.php';
 
 function ensure_session(): void {

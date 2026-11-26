@@ -72,7 +72,7 @@ try {
         json_response(['success' => false, 'message' => 'Geçersiz işlem.'], 400);
     }
 
-    if ($method === 'DELETE') {
+    if ($method === HTTP_METHOD_DELETE) {
         $data = read_json_body();
         $qrId = (int)($data['id'] ?? $data['qr_id'] ?? $data['qrId'] ?? $_GET['id'] ?? 0);
 

@@ -99,7 +99,8 @@ function buildUserRow(u) {
   const plan = u.plan_tier || 'free';
   const isRoot = activeAdminRole === 'root';
 
-  const roleOptions = ['user', 'admin', 'root']
+  // Root rolü atanamaz; yeni yöneticiler yalnızca "admin" olarak oluşturulur.
+  const roleOptions = ['user', 'admin']
     .map(r => `<option value="${r}" ${r === role ? 'selected' : ''}>${r}</option>`)
     .join('');
   const planOptions = ['free', 'pro', 'business']
