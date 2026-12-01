@@ -1,7 +1,7 @@
 -- 66 Vizite - MySQL örnek veri dökümü (SQLite veritabanından üretildi)
 -- Tüm standart test hesaplarının şifresi: 123456
 -- @@SPLIT@@
--- users (15 satır)
+-- users (16 satır)
 -- @@SPLIT@@
 INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('1', 'Ahmet Yilmaz', 'ahmet@example.com', 'f3f6d61dbd16337fe52525ce642d00b489fc101bffe84c7b42ca506c3472e7d4311a5e275a698b7907d07aad24e2dae7f59658340f93621e82b3fd12aa552515', 'ec2324193357f8619268059bc0cd0d72', NULL, NULL, 'user', 'free', '2026-10-11 12:10:17', '2026-10-11 12:10:17');
 -- @@SPLIT@@
@@ -33,6 +33,8 @@ INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_numbe
 -- @@SPLIT@@
 INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('35', 'Enes Çakır', 'test@gmail.com', '$2y$10$8MzXPleQ930V9yQXsw8m1uZ4Js/49lJF8cQH4MeKGwxuqVa2z9Dia', '17ccf9196884840c5326f7e9d82090c3', '+905526566085', 'Emekli', 'user', 'pro', '2026-11-26 11:51:41', '2026-11-26 11:57:48');
 -- @@SPLIT@@
+INSERT IGNORE INTO users (id, full_name, email, password_hash, salt, phone_number, occupation, role, plan_tier, created_at, updated_at) VALUES ('36', 'Ücretsiz Üye', 'free@66vizite.com', '$2y$10$LOkG4sstGKaDh3TwT2P8NeDTT3Bdfkv1rSKZAP7pvnr7N0F1LNRI.', '', '+905550001122', 'Öğrenci', 'user', 'free', '2026-11-26 12:00:00', '2026-11-26 12:00:00');
+-- @@SPLIT@@
 -- purchases (4 satır)
 -- @@SPLIT@@
 INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status, created_at) VALUES ('1', '7', 'QR Vizit Paketi', '1', '299', 'completed', '2026-11-04 21:38:53');
@@ -43,7 +45,7 @@ INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, statu
 -- @@SPLIT@@
 INSERT IGNORE INTO purchases (id, user_id, package_name, quantity, amount, status, created_at) VALUES ('22', '35', 'QR Vizite Paketi (Pro)', '1', '299', 'completed', '2026-11-26 11:57:48');
 -- @@SPLIT@@
--- vehicles (7 satır)
+-- vehicles (8 satır)
 -- @@SPLIT@@
 INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('5', '1', 'TEST123', 'Test Model', 'Beyaz', 'Test Kisi', '+905551234567', '2026-11-04 21:13:10');
 -- @@SPLIT@@
@@ -59,15 +61,9 @@ INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owne
 -- @@SPLIT@@
 INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('39', '35', '32 AGN 655', 'TESLA MODEL Y', 'Beyaz', 'Enes Çakır', '+905526566085', '2026-11-26 11:57:19');
 -- @@SPLIT@@
--- qr_codes (13 satır)
+INSERT IGNORE INTO vehicles (id, user_id, plate_number, brand_model, color, owner_name, contact_phone, created_at) VALUES ('40', '36', '66 FREE 001', 'Toyota Corolla', 'Gri', 'Ücretsiz Üye', '+905550001122', '2026-11-26 12:05:00');
 -- @@SPLIT@@
-INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('1', '1', 'bdf3c25fe9edf0c91f9bbbea3c4bda955d07f4f23d405c626e3d024286cd37e1', '1', '0', '1', NULL, NULL, '2026-11-04 21:38:57');
--- @@SPLIT@@
-INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('3', '7', '4bd65c033526d6a1d8a1a59fbde36b551053a6d6d3d9c92e81cdaa6abd56bc26', '1', '1', NULL, '+905336127253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-04 22:40:16');
--- @@SPLIT@@
-INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('4', '8', '979a568f4b731e5efc074494532d349b1cdfddba56f5c4237bcc13bccfde9471', '1', '1', NULL, '+905356527253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-04 22:43:57');
--- @@SPLIT@@
-INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('5', '8', '2d2fc866c11c622ca9eb8a01da16da818ef9f977e2a4b0b2c67f3544cf58277d', '1', '0', NULL, '+905336127253', 'Merhaba, aracınız hatalı park veya engelleme nedeniyle bir sorun oluştu. Lütfen aracınızı hareket ettirir misiniz. Teşekkürler.', '2026-11-05 06:40:20');
+-- qr_codes (9 satır)
 -- @@SPLIT@@
 INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, purchase_id, call_number, auto_message, created_at) VALUES ('7', '10', '3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2', '1', '0', NULL, '+905551234567', 'Test mesajı', '2026-11-05 06:54:41');
 -- @@SPLIT@@

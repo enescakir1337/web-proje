@@ -107,8 +107,10 @@ function buildUserRow(u) {
     .map(p => `<option value="${p}" ${p === plan ? 'selected' : ''}>${p}</option>`)
     .join('');
 
+  const lockedRoot = !isRoot && role === 'root';
+
   let roleCell = '';
-  if (self) {
+  if (self || lockedRoot) {
     roleCell = `<strong>${escapeHtml(role)}</strong>`;
   } else if (isRoot) {
     roleCell = `<select data-field="role" data-user="${uid}">${roleOptions}</select>`;
@@ -117,13 +119,15 @@ function buildUserRow(u) {
                 <input type="hidden" data-field="role" data-user="${uid}" value="${escapeHtml(role)}">`;
   }
 
-  const planCell = self
+  const planCell = (self || lockedRoot)
     ? `<span>${escapeHtml(plan)}</span>`
     : `<select data-field="plan" data-user="${uid}">${planOptions}</select>`;
 
   let actions = '';
   if (self) {
     actions = '<span style="color: var(--muted); font-size: 0.82rem;">(Siz)</span>';
+  } else if (lockedRoot) {
+    actions = '<span style="color: var(--muted); font-size: 0.82rem;">(Üst Yönetici)</span>';
   } else if (isRoot) {
     actions = `<div class="row-actions">
         <button class="btn btn-primary btn-sm" data-action="update" data-user="${uid}">Kaydet</button>
@@ -217,7 +221,7 @@ usersList.addEventListener('click', async (e) => {
       alert('Sunucuya ulaşılamadı.');
     }
   } else if (action === 'update') {
-    const roleSel = usersList.querySelector(`select[data-field="role"][data-user="${uid}"]`);
+    const roleSel = usersList.querySelector(`[data-field="role"][data-user="${uid}"]`);
     const planSel = usersList.querySelector(`select[data-field="plan"][data-user="${uid}"]`);
     try {
       const res = await fetch('/api/admin/users', {

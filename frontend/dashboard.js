@@ -625,30 +625,6 @@ qrForm.onsubmit = async (e) => {
     return;
   }
 
-  let plan = getUserPlan();
-  if (plan === 'free') {
-    const upgrade = confirm('QR vizite oluşturmak için paketinizin aktif olması gerekmektedir.\n\nŞimdi Pro paketinizi ücretsiz aktifleştirmek ister misiniz?');
-    if (!upgrade) {
-      return;
-    }
-    try {
-      const res = await fetch('/api/user/update-plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: 'pro' })
-      });
-      const result = await res.json();
-      if (!result.success) {
-        alert('Hata: ' + result.message);
-        return;
-      }
-      setUserPlan('pro');
-    } catch (err) {
-      alert('Sunucuya ulaşılamadı.');
-      return;
-    }
-  }
-
   const data = Object.fromEntries(new FormData(qrForm));
   if (!data.vehicleId) {
     alert('Lütfen bir araç seçiniz.');

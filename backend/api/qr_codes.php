@@ -15,6 +15,7 @@ try {
     }
 
     if ($method === 'POST') {
+        require_pro_or_admin();
         $data = read_json_body();
 
         $vehicleId = (int)($data['vehicle_id'] ?? $data['vehicleId'] ?? 0);

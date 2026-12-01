@@ -71,6 +71,16 @@ function require_root(): array {
     return $user;
 }
 
+function require_pro_or_admin(): array {
+    $user = require_user();
+    $role = $user['role'] ?? 'user';
+    $plan = $user['plan_tier'] ?? 'free';
+    if ($role === 'user' && $plan === 'free') {
+        json_response(['success' => false, 'message' => 'QR vizit kartı oluşturmak için Pro veya Business üyelik planı gereklidir.'], 403);
+    }
+    return $user;
+}
+
 function login_session(int $userId): void {
     ensure_session();
     session_regenerate_id(true);

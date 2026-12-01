@@ -25,13 +25,17 @@ try {
         $targetId = (int)($data['user_id'] ?? $data['userId'] ?? 0);
 
         if ($action === 'update') {
-            $role = trim((string)($data['role'] ?? ''));
-            $plan = trim((string)($data['plan_tier'] ?? $data['plan'] ?? ''));
-
             $targetUser = getUserById($targetId);
             if ($targetId <= 0 || $targetUser === null) {
                 json_response(['success' => false, 'message' => 'Kullanıcı bulunamadı.'], 404);
             }
+
+            $currentRole = (string)($targetUser['role'] ?? 'user');
+            $role = trim((string)($data['role'] ?? ''));
+            if ($role === '') {
+                $role = $currentRole;
+            }
+            $plan = trim((string)($data['plan_tier'] ?? $data['plan'] ?? ''));
 
             if (!in_array($role, ['root', 'admin', 'user'], true)) {
                 json_response(['success' => false, 'message' => 'Geçersiz rol seçimi.'], 400);
@@ -41,15 +45,19 @@ try {
                 json_response(['success' => false, 'message' => 'Geçersiz plan seçimi.'], 400);
             }
 
+            // Yönetici (admin) üst yöneticinin (root) bilgilerini değiştiremez.
+            if ($currentRole === 'root' && $adminRole !== 'root') {
+                json_response(['success' => false, 'message' => 'Üst yönetici (Root) hesabı değiştirilemez.'], 403);
+            }
+
             // Root rolü yalnızca mevcut root hesabında kalabilir; başkasına atanamaz.
             if ($role === 'root' && $targetId !== $adminId) {
                 json_response(['success' => false, 'message' => 'Root yetkisi başka bir kullanıcıya atanamaz.'], 400);
             }
 
             // Yetki Sınırı: Rol atama/değiştirme yalnızca Root Admin tarafından yapılabilir
-            $currentRole = (string)($targetUser['role'] ?? 'user');
-            if ($role !== $currentRole && $adminRole !== 'root') {
-                json_response(['success' => false, 'message' => 'Kullanıcı rolünü değiştirme yetkisi yalnızca Üst Yöneticiye (Root) aittir.'], 403);
+            if ($role !== $currentRole) {
+                require_root();
             }
 
             if ($targetId === $adminId && $role !== $adminRole) {
@@ -62,9 +70,7 @@ try {
 
         if ($action === 'delete') {
             // Yetki Sınırı: Kullanıcı ve veri silme yalnızca Root Admin tarafından yapılabilir
-            if ($adminRole !== 'root') {
-                json_response(['success' => false, 'message' => 'Kullanıcı silme yetkisi yalnızca Üst Yöneticiye (Root) aittir.'], 403);
-            }
+            require_root();
 
             if ($targetId <= 0) {
                 json_response(['success' => false, 'message' => 'Geçersiz istek.'], 400);

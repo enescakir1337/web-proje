@@ -13,7 +13,7 @@ try {
 
     $targetUserId = (int)$user['id'];
     $requestedId = (int)($data['user_id'] ?? $data['userId'] ?? 0);
-    if ($requestedId > 0 && ($user['role'] ?? 'user') === 'admin') {
+    if ($requestedId > 0 && in_array($user['role'] ?? 'user', ['admin', 'root'], true)) {
         $targetUserId = $requestedId;
     }
 

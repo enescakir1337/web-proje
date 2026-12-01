@@ -4,39 +4,21 @@ Araç sahiplerinin araçlarının ön veya arka camına yapıştırdıkları QR 
 
 - **Ders:** Web Projesi Yönetimi (2026–2027 Güz Dönemi)
 - **Başlangıç Adresi:** `http://localhost:8000` (veya `frontend/index.html`)
-- **Teknoloji Yığını:** Saf **PHP 8** (Backend) + **Vanilla HTML5 / CSS3 / JavaScript** (Frontend) + **MySQL 8** (PDO; tüm veri işlemleri saklı yordam çağrılarıyla yapılır, `updated_at` alanları tetikleyicilerle yönetilir). Dış kütüphane bağımlılığı (npm/composer) ve build adımı yoktur.
+- **Teknoloji Yığını:** Saf **PHP 8** (Backend) + **Vanilla HTML5 / CSS3 / JavaScript** (Frontend) + **MySQL 8** (PDO; tüm veri işlemleri 32 saklı yordam çağrısıyla yapılır, `updated_at` alanları 3 tetikleyiciyle yönetilir). Dış kütüphane bağımlılığı (npm/composer) ve build adımı yoktur.
 
 ---
 
-## İnceleme ve Test Hesapları
+## İnceleme ve Test Hesapları (4 Seviyeli Yetki Hiyerarşisi)
 
-Hocanın incelemesi için sistemde 4 farklı erişim düzeyine ait hazır test hesapları tanımlanmıştır:
+Sistemde üstten alta **4 farklı hesap yetki seviyesi** (ve ek olarak oturumsuz **Misafir** erişimi) sunucu tarafında doğrulanarak çalışır:
 
-| Erişim Düzeyi / Rol | E-posta | Şifre | Yetki Sınırları ve İnceleme Kapsamı |
-|---|---|---|---|
-| **Root Admin (Üst Yönetici)** | `root@66vizite.com` | `123456` | Admin paneline (`admin.html`) tam erişim. İstatistikler, kullanıcı listesi, kullanıcı planı değiştirme, **kullanıcı rolü atama (admin/user)** ve **kullanıcı silme**. |
-| **Admin (Sistem Yöneticisi)** | `admin@66vizite.com` | `123456` | Admin paneline (`admin.html`) kısıtlı erişim. İstatistikleri görme, kullanıcı listeleme ve **üyelik planı güncelleme**. Güvenlik gereği *kullanıcı silemez* ve *rol değiştiremez*. |
-| **Kullanıcı / Üye (user)** | `demo@66vizite.com` | `123456` | Kullanıcı paneli (`dashboard.html`). Profil düzenleme, şifre değiştirme, araç ekleme/düzenleme/silme, QR kod üretme, indirme ve yazdırma. Admin sayfasına erişemez (otomatik yönlendirilir). |
-| **Misafir (Ziyaretçi)** | *(Hesap gerekmez)* | *(Gerekmez)* | Oturumsuz gezinme: Tanıtım sayfası (`index.html`), nasıl çalışır, fiyatlandırma ve örnek taranan QR kartı: [`qr.html?token=3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2`](http://localhost:8000/qr.html?token=3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2). Panellere doğrudan erişemez. |
-
----
-
-## Ekran Görüntüleri
-
-Tüm ekran görüntüleri numaralandırılmış olarak `docs/` klasöründe yer almaktadır:
-
-| Ekran | Açıklama |
-|---|---|
-| [Ana Sayfa](docs/landing.png) | Karşılama ve tanıtım sayfası; ortak giriş/kayıt modalı |
-| [Kayıt Sayfası](docs/register.png) | Üye kayıt ekranı (varsayılan `user` rolü ve `free` plan ile başlar) |
-| [QR Tarama Sayfası](docs/qr-tarama.png) | QR okutan misafirin gördüğü iletişim kartı (Ara, WhatsApp, SMS) |
-| [Panel — Profil & Üyelik](docs/dashboard-profil.png) | Profil bilgileri, profil/şifre güncelleme, araç listesi |
-| [Panel — Araçlarım](docs/dashboard-araclar.png) | Araç ekleme; kart üzerinden anlık düzenleme ve silme |
-| [Panel — QR Oluşturma](docs/dashboard-qr-olusturma.png) | Araç seçip numara ve otomatik mesajla QR vizit üretme |
-| [Panel — QR Sonucu](docs/dashboard-qr-basari.png) | Kart oluştuğunda önizleme, PNG indirme ve yazdırma |
-| [Panel — QR Kartlarım](docs/dashboard-qr-kartlarim.png) | Üretilen tüm kartlar; aktif/pasif yapma, token yenileme, silme |
-| [Panel — Mobil Görünüm](docs/dashboard-mobil.png) | Mobil uyumlu duyarlı (responsive) tasarım |
-| [Admin Paneli](docs/admin-panel.png) | İstatistikler, rol/plan yönetimi ve kullanıcı silme |
+| Yetki Seviyesi | E-posta | Şifre | Yapabildikleri | Sunucu Tarafında Engellenenler |
+|---|---|---|---|---|
+| **1. Üst Yönetici (Root)** | `root@66vizite.com` | `123456` | Admin paneline (`admin.html`) tam erişim: istatistikler, kullanıcı listesi, plan güncelleme, **rol değiştirme (`admin`/`user`)** ve **kullanıcı + veri silme**. | Kendi hesabını silemez veya rolünü düşüremez (`400`). |
+| **2. Yönetici (Admin)** | `admin@66vizite.com` | `123456` | Admin panelinde istatistikleri görme, kullanıcı listeleme ve **üyelik planı güncelleme** (`free`/`pro`/`business`). | Rol değiştiremez, kullanıcı silemez ve `root` hesabına müdahale edemez (`403 Forbidden`). |
+| **3. Pro Üye (`user` / `pro`)** | `demo@66vizite.com` | `123456` | Kullanıcı paneli (`dashboard.html`): profil düzenleme, şifre değiştirme, araç ekleme/düzenleme/silme, **QR vizit kartı oluşturma**, aktif/pasif yapma, yenileme, PNG indirme ve yazdırma. | Admin paneline ve yönetim API uçlarına erişemez (`403 Forbidden`); başkalarının araç/QR kayıtlarını değiştiremez. |
+| **4. Ücretsiz Üye (`user` / `free`)** | `free@66vizite.com` | `123456` | Kullanıcı paneli (`dashboard.html`): profil düzenleme, şifre değiştirme, araç ekleme ve listeleme. | **QR vizit kartı oluşturamaz** (`POST /api/qr-codes` → `403 Forbidden`, Pro/Business plan gerektirir) ve admin paneline erişemez (`403 Forbidden`). |
+| *(Ek: Misafir / Oturumsuz)* | *(Hesap gerekmez)* | *(Gerekmez)* | Ana sayfa (`index.html`), kayıt/giriş ve taranan QR iletişim kartı: [`qr.html?token=3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2`](http://localhost:8000/qr.html?token=3e101283b75a5b14d0cf7c47d53ed242af735fb23aaed80b6b1d9709c226c6e2). | Tüm panel sayfaları ve oturum gerektiren API uçları engellenir (`401 Unauthorized`). |
 
 ---
 
@@ -65,28 +47,23 @@ Tarayıcınızdan `http://localhost:8000` adresine gidin.
 
 ### 4. Paylaşımlı Hosting (Apache + `.htaccess`)
 1. Tüm proje dosyalarını hostinginizin `public_html/` (veya document root) dizinine yükleyin.
-2. `backend/database/` klasörünün ve `66Vizite.db` dosyasının yazılabilir (755/644 veya 777) olduğundan emin olun.
-3. Kök dizindeki `.htaccess` dosyası API isteklerini `/api/*` -> `backend/api/index.php` tek rotasına yönlendirir.
+2. MySQL veritabanı bağlantı bilgilerini ortam değişkenleriyle (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`) veya `backend/database/config.php` üzerinden ayarlayıp `backend/database/kurulum.php` betiğini çalıştırın.
+3. Kök dizindeki `.htaccess` dosyası `/api/*` isteklerini `backend/api/index.php` ön denetleyicisine yönlendirir, `backend/` ve `.sql/.db` dosyalarına doğrudan erişimi engeller.
 
 ---
 
 ## Veritabanı ve Şema
-- **Aktif Veritabanı:** MySQL `vizite66` (PDO). Bağlantı ayarları `backend/database/config.php` üzerinden ortam değişkenleriyle yapılır.
-- **Şema, Saklı Yordamlar ve Tetikleyiciler:** `backend/database/schema.sql` (32 saklı yordam + 3 `updated_at` tetikleyicisi). Kurulum/güncelleme: `php backend/database/kurulum.php` (tekrar tekrar çalıştırılabilir).
-- **Uygulama kodu:** `backend/database/db.php` içindeki tüm işlemler `CALL ...` ile saklı yordamlara devredilir; uygulama PHP dosyalarında doğrudan veri sorgusu bulunmaz.
-- **Örnek Veri:** `backend/database/veritabani_kurulum.sql` — eski SQLite veritabanından aktarılan kullanıcı, araç, satın alma ve QR kayıtlarını içerir.
-- **Eski Yedek:** `backend/database/66Vizite.db` yalnızca referans için bırakılmıştır; uygulama artık bu dosyayı kullanmaz.
+- **Aktif Veritabanı:** MySQL 8 (`vizite66`, PDO). Bağlantı ayarları `backend/database/config.php` üzerinden ortam değişkenleriyle yönetilir.
+- **Şema, Saklı Yordamlar ve Tetikleyiciler:** `backend/database/schema.sql` (**6 tablo**, **32 saklı yordam**, **3 `BEFORE UPDATE` tetikleyici**). Kurulum/güncelleme: `php backend/database/kurulum.php` (tekrar çalıştırılabilir).
+- **Doğrudan Sorgu Yasağı:** `backend/database/db.php` içindeki tüm veri işlemleri `CALL sp_*` ile saklı yordamlara devredilir; uygulama PHP dosyalarında doğrudan `SELECT`, `INSERT`, `UPDATE` veya `DELETE` sorgusu bulunmaz.
+- **Örnek Veri:** `backend/database/veritabani_kurulum.sql` — 4 yetki seviyesindeki test hesaplarını, örnek araçları, satın almaları ve QR kayıtlarını içerir.
 
 ---
 
-## Rol ve Yetki Güvenliği (4 Düzey)
-- **Doğrudan Adres Engelleme:** `admin.html` veya `dashboard.html` sayfalarına doğrudan URL ile girildiğinde JavaScript ve API oturum kontrolleri anında devreye girer; yetkisiz kullanıcılar ana sayfaya (`index.html`) yönlendirilir.
-- **API Düzeyinde Güvenlik:** İstemciden gelen `user_id` parametrelerine asla güvenilmez. Tüm veri okuma ve yazma işlemleri sunucu tarafındaki `vizite_session` çerezinden okunan doğrulanmış oturum kimliği ile filtrelenir (`ON DELETE CASCADE`).
-- **Yetki Ayrımı:** `admin` rolü kullanıcıların planlarını değiştirebilir ancak başka kullanıcıları silemez veya rol atayamaz (403 döner). Bu kritik işlemler yalnızca `root` rolüne tahsis edilmiştir.
-
----
-
-## Bilinen Eksiklikler ve Final Aşaması Planı (Vize Kapsamı Dışı)
-- **Web Üzerinden Doğrudan SMS API Gateway:** Vize aşamasında arama, WhatsApp ve SMS eylemleri mobil cihazların yerel iletişim protokolleriyle (tel:, wa.me, sms:) doğrudan çalışmaktadır. Final sürümünde kullanıcının telefon uygulamasına geçmeden doğrudan web sayfası üzerinden SMS gönderebileceği bir SMS gateway API entegrasyonu (Netgsm) planlanmaktadır.
-- **Gerçek Ödeme Altyapısı:** Vize sürümünde plan yükseltme mock (simüle) satın alma kaydı (`purchases` tablosu) üzerinden işlemektedir. Finalde Iyzico/ParamPOS entegrasyonu hedeflenmektedir.
-- **Çoklu Dil Desteği:** Sistem şu an Türkçe (UTF-8) olarak kodlanmıştır; İngilizce dil desteği final planına bırakılmıştır.
+## Yetki ve Güvenlik Mimarisi
+- **Sunucu Taraflı Oturum Doğrulama:** İstemciden gelen `user_id` veya rol bilgilerine güvenilmez. Tüm yetki denetimleri `vizite_session` (HttpOnly, SameSite=Lax) çerezinden okunan oturumla `backend/auth.php` (`require_user`, `require_pro_or_admin`, `require_admin`, `require_root`) üzerinden yürütülür.
+- **Yetki Sınırları:**
+  - `free` planındaki standart kullanıcılar `POST /api/qr-codes` isteğinde sunucu tarafından `403 Forbidden` ile engellenir.
+  - `admin` rolü kullanıcı planı güncelleyebilir ancak rol değiştiremez, kullanıcı silemez ve `root` hesabını düzenleyemez (`403 Forbidden`).
+  - Rol değiştirme ve kullanıcı silme yalnızca `root` rolüne aittir (`require_root()`).
+- **Çevrimdışı QR Üretimi:** QR kodlar harici bir API servisine gönderilmeden istemci tarafında `frontend/vendor/qrcode.min.js` ile üretilir.
