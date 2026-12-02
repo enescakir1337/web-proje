@@ -54,6 +54,7 @@ Tarayıcınızdan `http://localhost:8000` adresine gidin.
 
 ## Veritabanı ve Şema
 - **Aktif Veritabanı:** MySQL 8 (`vizite66`, PDO). Bağlantı ayarları `backend/database/config.php` üzerinden ortam değişkenleriyle yönetilir.
+- **İçe Aktarılabilir SQL (Teslim Dosyası):** `backend/database/66vizite_veritabani.sql` — tablolar, ilişkiler, saklı yordamlar, tetikleyiciler ve örnek veri tek dosyada. İçe aktarma: `mysql -u root -p < backend/database/66vizite_veritabani.sql` (veya MySQL Workbench → *Data Import*).
 - **Şema, Saklı Yordamlar ve Tetikleyiciler:** `backend/database/schema.sql` (**8 tablo**, **36 saklı yordam**, **4 `BEFORE UPDATE` tetikleyici**). Kurulum/güncelleme: `php backend/database/kurulum.php` (tekrar çalıştırılabilir).
 - **Doğrudan Sorgu Yasağı:** `backend/database/db.php` içindeki tüm veri işlemleri `CALL sp_*` ile saklı yordamlara devredilir; uygulama PHP dosyalarında doğrudan `SELECT`, `INSERT`, `UPDATE` veya `DELETE` sorgusu bulunmaz.
 - **Örnek Veri:** `backend/database/veritabani_kurulum.sql` — 4 yetki seviyesindeki test hesaplarını, örnek araçları, satın almaları ve QR kayıtlarını içerir.
