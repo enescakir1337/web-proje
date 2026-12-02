@@ -26,6 +26,8 @@ $routes = [
     '/api/purchases' => __DIR__ . '/purchases.php',
     '/api/qr' => __DIR__ . '/qr.php',
     '/api/admin/users' => __DIR__ . '/admin_users.php',
+    '/api/admin/logs' => __DIR__ . '/admin_logs.php',
+    '/api/site-settings' => __DIR__ . '/site_settings.php',
 ];
 
 if (isset($routes[$uri])) {

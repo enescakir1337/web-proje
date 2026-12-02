@@ -22,6 +22,8 @@ try {
 
     $user = authenticateUser($email, $password);
 
+    recordActivityLog((int)$user['id'], 'login', 'Sisteme giriş yapıldı', client_ip());
+
     login_session((int)$user['id']);
 
     json_response([

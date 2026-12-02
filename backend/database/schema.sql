@@ -80,6 +80,26 @@ CREATE TABLE IF NOT EXISTS password_resets (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- @@SPLIT@@
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT DEFAULT NULL,
+    user_name VARCHAR(100) DEFAULT NULL,
+    user_email VARCHAR(150) DEFAULT NULL,
+    action_type VARCHAR(40) NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_logs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- @@SPLIT@@
+CREATE TABLE IF NOT EXISTS site_settings (
+    setting_key VARCHAR(64) PRIMARY KEY,
+    setting_value VARCHAR(255) NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- @@SPLIT@@
 CREATE INDEX idx_users_email ON users(email);
 
 -- @@SPLIT@@
@@ -96,6 +116,15 @@ CREATE INDEX idx_login_attempts ON login_attempts(attempt_key, attempted_at);
 
 -- @@SPLIT@@
 CREATE INDEX idx_resets_user ON password_resets(user_id);
+
+-- @@SPLIT@@
+CREATE INDEX idx_activity_logs_user ON activity_logs(user_id);
+
+-- @@SPLIT@@
+CREATE INDEX idx_activity_logs_action ON activity_logs(action_type);
+
+-- @@SPLIT@@
+CREATE INDEX idx_activity_logs_created ON activity_logs(created_at);
 
 -- ============================================================
 -- TETİKLEYİCİLER: updated_at alanlarını otomatik günceller
@@ -120,6 +149,13 @@ DROP TRIGGER IF EXISTS trg_qr_codes_before_update;
 
 -- @@SPLIT@@
 CREATE TRIGGER trg_qr_codes_before_update BEFORE UPDATE ON qr_codes
+FOR EACH ROW SET NEW.updated_at = UTC_TIMESTAMP();
+
+-- @@SPLIT@@
+DROP TRIGGER IF EXISTS trg_site_settings_before_update;
+
+-- @@SPLIT@@
+CREATE TRIGGER trg_site_settings_before_update BEFORE UPDATE ON site_settings
 FOR EACH ROW SET NEW.updated_at = UTC_TIMESTAMP();
 
 -- ============================================================
@@ -610,4 +646,96 @@ BEGIN
         DELETE FROM password_resets WHERE id = v_id;
         SELECT 'OK' AS status, v_user_id AS user_id;
     END IF;
+END;
+
+-- @@SPLIT@@
+DROP PROCEDURE IF EXISTS sp_log_create;
+
+-- @@SPLIT@@
+CREATE PROCEDURE sp_log_create(
+    IN p_user_id INT,
+    IN p_action_type VARCHAR(40),
+    IN p_description VARCHAR(255),
+    IN p_ip_address VARCHAR(45)
+)
+MODIFIES SQL DATA
+BEGIN
+    DECLARE v_name VARCHAR(100) DEFAULT NULL;
+    DECLARE v_email VARCHAR(150) DEFAULT NULL;
+
+    IF p_user_id IS NOT NULL AND p_user_id > 0 THEN
+        SELECT full_name, email INTO v_name, v_email
+        FROM users WHERE id = p_user_id LIMIT 1;
+    END IF;
+
+    INSERT INTO activity_logs (user_id, user_name, user_email, action_type, description, ip_address)
+    VALUES (
+        IF(p_user_id IS NOT NULL AND p_user_id > 0, p_user_id, NULL),
+        v_name,
+        v_email,
+        p_action_type,
+        p_description,
+        p_ip_address
+    );
+    SELECT LAST_INSERT_ID() AS id;
+END;
+
+-- @@SPLIT@@
+DROP PROCEDURE IF EXISTS sp_log_list;
+
+-- @@SPLIT@@
+CREATE PROCEDURE sp_log_list(
+    IN p_action_type VARCHAR(40),
+    IN p_user_id INT,
+    IN p_limit INT
+)
+READS SQL DATA
+BEGIN
+    DECLARE v_limit INT DEFAULT 200;
+    IF p_limit IS NOT NULL AND p_limit > 0 THEN
+        SET v_limit = LEAST(p_limit, 500);
+    END IF;
+
+    SELECT
+        l.id,
+        l.user_id,
+        COALESCE(u.full_name, l.user_name, 'Silinmiş Kullanıcı') AS user_name,
+        COALESCE(u.email, l.user_email, '-') AS user_email,
+        l.action_type,
+        l.description,
+        l.ip_address,
+        l.created_at
+    FROM activity_logs l
+    LEFT JOIN users u ON u.id = l.user_id
+    WHERE (p_action_type IS NULL OR p_action_type = '' OR l.action_type = p_action_type)
+      AND (p_user_id IS NULL OR p_user_id = 0 OR l.user_id = p_user_id)
+    ORDER BY l.created_at DESC, l.id DESC
+    LIMIT v_limit;
+END;
+
+-- @@SPLIT@@
+DROP PROCEDURE IF EXISTS sp_site_settings_get;
+
+-- @@SPLIT@@
+CREATE PROCEDURE sp_site_settings_get()
+READS SQL DATA
+BEGIN
+    SELECT setting_key, setting_value, updated_at
+    FROM site_settings
+    ORDER BY setting_key ASC;
+END;
+
+-- @@SPLIT@@
+DROP PROCEDURE IF EXISTS sp_site_setting_set;
+
+-- @@SPLIT@@
+CREATE PROCEDURE sp_site_setting_set(
+    IN p_key VARCHAR(64),
+    IN p_value VARCHAR(255)
+)
+MODIFIES SQL DATA
+BEGIN
+    INSERT INTO site_settings (setting_key, setting_value)
+    VALUES (p_key, p_value)
+    ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);
 END;

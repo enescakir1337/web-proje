@@ -31,6 +31,8 @@ try {
 
     $user = registerUser($fullName, $email, $password, $planTier, $phoneNumber, $occupation);
 
+    recordActivityLog((int)$user['id'], 'register', 'Yeni kullanıcı kaydı oluşturuldu (' . $user['email'] . ')', client_ip());
+
     login_session((int)$user['id']);
 
     json_response([

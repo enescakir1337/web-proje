@@ -37,7 +37,9 @@ try {
     setPlanTier($targetUserId, $plan);
 
     if ($plan !== 'free') {
-        createPurchase($targetUserId, $plan === 'business' ? 'QR Vizite Paketi (Business)' : 'QR Vizite Paketi (Pro)', 1, 299.00);
+        $packageName = $plan === 'business' ? 'QR Vizite Paketi (Business)' : 'QR Vizite Paketi (Pro)';
+        createPurchase($targetUserId, $packageName, 1, 299.00);
+        recordActivityLog($targetUserId, 'purchase', $packageName . ' satın alındı (299.00 TL)', client_ip());
     }
 
     json_response(['success' => true, 'message' => 'Plan başarıyla güncellendi.', 'plan' => $plan, 'changed' => true]);

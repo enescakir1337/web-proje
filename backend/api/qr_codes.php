@@ -34,6 +34,12 @@ try {
         }
 
         $qrCode = createQrCode($vehicleId, $purchaseId, $callNumber, $autoMessage);
+        recordActivityLog(
+            $userId,
+            'qr_create',
+            sprintf('%s plakalı araç için QR vizit kartı oluşturuldu', (string)($vehicle['plate_number'] ?? '')),
+            client_ip()
+        );
         json_response([
             'success' => true,
             'message' => 'QR vizit kartı başarıyla oluşturuldu.',

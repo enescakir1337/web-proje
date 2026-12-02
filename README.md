@@ -4,7 +4,7 @@ Araç sahiplerinin araçlarının ön veya arka camına yapıştırdıkları QR 
 
 - **Ders:** Web Projesi Yönetimi (2026–2027 Güz Dönemi)
 - **Başlangıç Adresi:** `http://localhost:8000` (veya `frontend/index.html`)
-- **Teknoloji Yığını:** Saf **PHP 8** (Backend) + **Vanilla HTML5 / CSS3 / JavaScript** (Frontend) + **MySQL 8** (PDO; tüm veri işlemleri 32 saklı yordam çağrısıyla yapılır, `updated_at` alanları 3 tetikleyiciyle yönetilir). Dış kütüphane bağımlılığı (npm/composer) ve build adımı yoktur.
+- **Teknoloji Yığını:** Saf **PHP 8** (Backend) + **Vanilla HTML5 / CSS3 / JavaScript** (Frontend) + **MySQL 8** (PDO; tüm veri işlemleri 36 saklı yordam çağrısıyla yapılır, `updated_at` alanları 4 tetikleyiciyle yönetilir). Dış kütüphane bağımlılığı (npm/composer) ve build adımı yoktur.
 
 ---
 
@@ -54,7 +54,7 @@ Tarayıcınızdan `http://localhost:8000` adresine gidin.
 
 ## Veritabanı ve Şema
 - **Aktif Veritabanı:** MySQL 8 (`vizite66`, PDO). Bağlantı ayarları `backend/database/config.php` üzerinden ortam değişkenleriyle yönetilir.
-- **Şema, Saklı Yordamlar ve Tetikleyiciler:** `backend/database/schema.sql` (**6 tablo**, **32 saklı yordam**, **3 `BEFORE UPDATE` tetikleyici**). Kurulum/güncelleme: `php backend/database/kurulum.php` (tekrar çalıştırılabilir).
+- **Şema, Saklı Yordamlar ve Tetikleyiciler:** `backend/database/schema.sql` (**8 tablo**, **36 saklı yordam**, **4 `BEFORE UPDATE` tetikleyici**). Kurulum/güncelleme: `php backend/database/kurulum.php` (tekrar çalıştırılabilir).
 - **Doğrudan Sorgu Yasağı:** `backend/database/db.php` içindeki tüm veri işlemleri `CALL sp_*` ile saklı yordamlara devredilir; uygulama PHP dosyalarında doğrudan `SELECT`, `INSERT`, `UPDATE` veya `DELETE` sorgusu bulunmaz.
 - **Örnek Veri:** `backend/database/veritabani_kurulum.sql` — 4 yetki seviyesindeki test hesaplarını, örnek araçları, satın almaları ve QR kayıtlarını içerir.
 

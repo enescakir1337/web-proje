@@ -23,13 +23,22 @@
   </header>
 
   <main>
-    <div class="panel-page panel-page--single">
+    <div class="panel-page">
+      <aside class="panel-sidebar">
+        <h3>YÖNETİM</h3>
+        <div class="panel-menu">
+          <button type="button" class="active" data-section="site-content">Duyurular</button>
+          <button type="button" data-section="users">Kullanıcılar</button>
+          <button type="button" data-section="logs">Log Kayıtları</button>
+        </div>
+      </aside>
+
       <div class="panel-content">
         <div class="panel-head">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
             <div>
               <h2>Admin Paneli</h2>
-              <p class="subtitle">Sistem istatistiklerini görüntüleyin ve kullanıcı hesaplarını yönetin</p>
+              <p class="subtitle">Sistem istatistiklerini görüntüleyin, duyuruları, kullanıcı hesaplarını ve işlem loglarını yönetin</p>
             </div>
             <div>
               <span id="adminRoleBadge" style="display:none; padding: 4px 12px; border-radius: 12px; font-size: 13px; font-weight: 600;"></span>
@@ -39,32 +48,94 @@
 
         <div id="adminRoleNotice" style="display:none; padding: 12px 16px; margin-bottom: 20px; border-radius: 8px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2); color: #93c5fd; font-size: 13px;"></div>
 
-        <div class="stat-grid">
-          <div class="stat-card">
-            <p class="stat-label">Kullanıcı</p>
-            <h3 id="statUsers">-</h3>
-          </div>
-          <div class="stat-card">
-            <p class="stat-label">Araç</p>
-            <h3 id="statVehicles">-</h3>
-          </div>
-          <div class="stat-card">
-            <p class="stat-label">Aktif QR Kart</p>
-            <h3 id="statActiveQr">-</h3>
-          </div>
-          <div class="stat-card">
-            <p class="stat-label">Toplam Tarama</p>
-            <h3 id="statScans">-</h3>
-          </div>
-        </div>
+        <section id="section-site-content" class="panel-section active">
+          <div class="data-card" style="padding: 20px;">
+            <h3 style="margin: 0 0 6px; font-size: 1.05rem;">Duyurular</h3>
+            <p style="margin: 0 0 18px; color: var(--muted); font-size: 0.88rem;">
+              Ana sayfanın üst bölümünde görünen duyuru / karşılama yazısını buradan düzenleyebilirsiniz.
+            </p>
 
-        <div class="data-card">
-          <div class="row-actions" style="justify-content: space-between; align-items: center; padding: 12px 10px 4px;">
-            <h3 style="margin: 0; font-size: 1.02rem;">Kullanıcı Listesi</h3>
-            <span style="color: var(--muted); font-size: 12.5px;"><span id="userCountLabel">-</span> kullanıcı</span>
+            <div class="hero-preview-box">
+              <span class="hero-preview-label">ÖNİZLEME</span>
+              <div class="hero-preview-title">
+                <span id="previewHeroLine1">Hatalı parkta</span><br>
+                <span id="previewHeroLine2">anında iletişim.</span><br>
+                <span class="highlight" id="previewHeroHighlight">QR'ı okut, araç sahibine hemen ulaş</span>
+              </div>
+            </div>
+
+            <form id="heroSettingsForm" style="max-width: 560px; margin-top: 18px;">
+              <label for="inputHeroLine1">1. Satır</label>
+              <input type="text" id="inputHeroLine1" name="hero_line1" maxlength="120" required>
+
+              <label for="inputHeroLine2">2. Satır</label>
+              <input type="text" id="inputHeroLine2" name="hero_line2" maxlength="120" required>
+
+              <label for="inputHeroHighlight">Vurgulu Alt Satır (Sarı Metin)</label>
+              <input type="text" id="inputHeroHighlight" name="hero_highlight" maxlength="160" required>
+
+              <div class="row-actions" style="margin-top: 16px;">
+                <button type="submit" class="btn btn-primary btn-sm" id="saveHeroBtn">Kaydet</button>
+                <button type="button" class="btn btn-outline btn-sm" id="resetHeroBtn">Varsayılana Döndür</button>
+              </div>
+            </form>
           </div>
-          <div id="usersList">Yükleniyor...</div>
-        </div>
+        </section>
+
+        <section id="section-users" class="panel-section">
+          <div class="stat-grid">
+            <div class="stat-card">
+              <p class="stat-label">Kullanıcı</p>
+              <h3 id="statUsers">-</h3>
+            </div>
+            <div class="stat-card">
+              <p class="stat-label">Araç</p>
+              <h3 id="statVehicles">-</h3>
+            </div>
+            <div class="stat-card">
+              <p class="stat-label">Aktif QR Kart</p>
+              <h3 id="statActiveQr">-</h3>
+            </div>
+            <div class="stat-card">
+              <p class="stat-label">Toplam Tarama</p>
+              <h3 id="statScans">-</h3>
+            </div>
+          </div>
+
+          <div class="data-card">
+            <div class="row-actions" style="justify-content: space-between; align-items: center; padding: 12px 10px 4px;">
+              <h3 style="margin: 0; font-size: 1.02rem;">Kullanıcı Listesi</h3>
+              <span style="color: var(--muted); font-size: 12.5px;"><span id="userCountLabel">-</span> kullanıcı</span>
+            </div>
+            <div id="usersList">Yükleniyor...</div>
+          </div>
+        </section>
+
+        <section id="section-logs" class="panel-section">
+          <div class="data-card">
+            <div class="log-toolbar">
+              <div>
+                <h3 style="margin: 0; font-size: 1.02rem;">İşlem Log Kayıtları</h3>
+                <span style="color: var(--muted); font-size: 12.5px;"><span id="logCountLabel">-</span> kayıt listeleniyor</span>
+              </div>
+              <div class="log-filters">
+                <select id="logActionFilter" aria-label="İşlem türü filtresi">
+                  <option value="">Tüm İşlemler</option>
+                  <option value="register">Kayıt Olma</option>
+                  <option value="login">Giriş Yapma</option>
+                  <option value="purchase">Satın Alma</option>
+                  <option value="qr_create">QR Oluşturma</option>
+                  <option value="vehicle_add">Araç Ekleme</option>
+                </select>
+                <select id="logUserFilter" aria-label="Kullanıcı filtresi">
+                  <option value="0">Tüm Kullanıcılar</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" id="refreshLogsBtn">Yenile</button>
+              </div>
+            </div>
+            <div id="logsList">Yükleniyor...</div>
+          </div>
+        </section>
       </div>
     </div>
   </main>

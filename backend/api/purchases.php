@@ -26,6 +26,12 @@ try {
         }
 
         $purchase = createPurchase($userId, $packageName, $quantity, $amount);
+        recordActivityLog(
+            $userId,
+            'purchase',
+            sprintf('%s satın alındı (Adet: %d, Tutar: %.2f TL)', $packageName, $quantity, $amount),
+            client_ip()
+        );
         json_response(['success' => true, 'message' => 'Satın alma işlemi başarılı.', 'purchase' => $purchase], 201);
     }
 

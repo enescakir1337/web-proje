@@ -4,6 +4,28 @@ const registerForm = document.getElementById('registerForm');
 const loginTab = document.getElementById('loginTab');
 const registerTab = document.getElementById('registerTab');
 
+async function loadHeroSettings() {
+  const line1El = document.getElementById('heroLine1');
+  const line2El = document.getElementById('heroLine2');
+  const highlightEl = document.getElementById('heroHighlight');
+  if (!line1El || !line2El || !highlightEl) return;
+
+  try {
+    const res = await fetch('/api/site-settings');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.success || !data.settings) return;
+
+    if (data.settings.hero_line1) line1El.textContent = data.settings.hero_line1;
+    if (data.settings.hero_line2) line2El.textContent = data.settings.hero_line2;
+    if (data.settings.hero_highlight) highlightEl.textContent = data.settings.hero_highlight;
+  } catch {
+    // Varsayılan HTML başlık metni görünmeye devam eder.
+  }
+}
+
+loadHeroSettings();
+
 function openModal() {
   modal.classList.add('show');
 }

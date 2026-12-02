@@ -377,3 +377,60 @@ function updateAdminUserFields(int $userId, string $role, string $planTier): boo
     $result = callProcRow('CALL sp_admin_user_update(?, ?, ?)', [$userId, $role, $planTier]);
     return (int)($result['affected'] ?? 0) > 0;
 }
+
+function recordActivityLog(?int $userId, string $actionType, string $description, ?string $ipAddress = null): void {
+    try {
+        callProcRow(
+            'CALL sp_log_create(?, ?, ?, ?)',
+            [
+                $userId,
+                trim($actionType),
+                mb_substr(trim($description), 0, 255),
+                $ipAddress === null || trim($ipAddress) === '' ? null : mb_substr(trim($ipAddress), 0, 45),
+            ]
+        );
+    } catch (Throwable $e) {
+        error_log('[66Vizite] activity-log: ' . $e->getMessage());
+    }
+}
+
+function getActivityLogs(string $actionType = '', int $userId = 0, int $limit = 200): array {
+    return callProcRows(
+        'CALL sp_log_list(?, ?, ?)',
+        [
+            trim($actionType),
+            $userId > 0 ? $userId : 0,
+            max(1, min(500, $limit)),
+        ]
+    );
+}
+
+function defaultSiteSettings(): array {
+    return [
+        'hero_line1' => 'Hatalı parkta',
+        'hero_line2' => 'anında iletişim.',
+        'hero_highlight' => "QR'ı okut, araç sahibine hemen ulaş",
+    ];
+}
+
+function getSiteSettings(): array {
+    $settings = defaultSiteSettings();
+    $rows = callProcRows('CALL sp_site_settings_get()');
+    foreach ($rows as $row) {
+        $key = (string)($row['setting_key'] ?? '');
+        if (array_key_exists($key, $settings)) {
+            $settings[$key] = (string)($row['setting_value'] ?? $settings[$key]);
+        }
+    }
+    return $settings;
+}
+
+function saveSiteSettings(array $values): array {
+    $allowedKeys = array_keys(defaultSiteSettings());
+    foreach ($allowedKeys as $key) {
+        if (array_key_exists($key, $values)) {
+            callProcRows('CALL sp_site_setting_set(?, ?)', [$key, trim((string)$values[$key])]);
+        }
+    }
+    return getSiteSettings();
+}

@@ -40,6 +40,12 @@ try {
         }
 
         $vehicle = createVehicle($userId, $plateNumber, $brandModel, $color, $ownerName, $contactPhone);
+        recordActivityLog(
+            $userId,
+            'vehicle_add',
+            sprintf('%s plakalı araç sisteme eklendi', $plateNumber),
+            client_ip()
+        );
         json_response(['success' => true, 'message' => 'Araç başarıyla eklendi.', 'vehicle' => $vehicle], 201);
     }
 

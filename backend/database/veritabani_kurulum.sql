@@ -87,3 +87,29 @@ INSERT IGNORE INTO qr_codes (id, vehicle_id, qr_token, is_active, scan_count, pu
 -- @@SPLIT@@
 -- password_resets (0 satır)
 -- @@SPLIT@@
+-- activity_logs (8 satır)
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('1', '31', 'Demo Kullanıcı', 'demo@66vizite.com', 'register', 'Yeni kullanıcı kaydı oluşturuldu (demo@66vizite.com)', '127.0.0.1', '2026-11-06 16:49:19');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('2', '31', 'Demo Kullanıcı', 'demo@66vizite.com', 'vehicle_add', '34 DEMO 001 plakalı araç sisteme eklendi', '127.0.0.1', '2026-11-06 16:49:25');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('3', '31', 'Demo Kullanıcı', 'demo@66vizite.com', 'qr_create', '34 DEMO 001 plakalı araç için QR vizit kartı oluşturuldu', '127.0.0.1', '2026-11-06 16:50:00');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('4', '35', 'Enes Çakır', 'test@gmail.com', 'register', 'Yeni kullanıcı kaydı oluşturuldu (test@gmail.com)', '127.0.0.1', '2026-11-26 11:51:41');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('5', '35', 'Enes Çakır', 'test@gmail.com', 'vehicle_add', '32 AGN 655 plakalı araç sisteme eklendi', '127.0.0.1', '2026-11-26 11:57:19');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('6', '35', 'Enes Çakır', 'test@gmail.com', 'purchase', 'QR Vizite Paketi (Pro) satın alındı (299.00 TL)', '127.0.0.1', '2026-11-26 11:57:48');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('7', '35', 'Enes Çakır', 'test@gmail.com', 'qr_create', '32 AGN 655 plakalı araç için QR vizit kartı oluşturuldu', '127.0.0.1', '2026-11-26 11:57:50');
+-- @@SPLIT@@
+INSERT IGNORE INTO activity_logs (id, user_id, user_name, user_email, action_type, description, ip_address, created_at) VALUES ('8', '36', 'Ücretsiz Üye', 'free@66vizite.com', 'register', 'Yeni kullanıcı kaydı oluşturuldu (free@66vizite.com)', '127.0.0.1', '2026-11-26 12:00:00');
+-- @@SPLIT@@
+-- site_settings (3 satır)
+-- @@SPLIT@@
+INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES ('hero_line1', 'Hatalı parkta');
+-- @@SPLIT@@
+INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES ('hero_line2', 'anında iletişim.');
+-- @@SPLIT@@
+INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES ('hero_highlight', 'QR''ı okut, araç sahibine hemen ulaş');
+-- @@SPLIT@@
